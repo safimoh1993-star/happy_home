@@ -16,8 +16,10 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--leaf)}
 label{display:block;font-size:15px;color:var(--soft)}label>input,label>select,label>textarea{color:var(--ink);margin-top:2px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1 1 0}.mute{color:var(--soft);font-size:15px}
 .av{border-radius:50%;object-fit:cover;flex:none;display:grid;place-items:center;font-weight:800;color:#fff;overflow:hidden}
-dialog{border:0;border-radius:26px;padding:22px;width:min(460px,calc(100vw - 28px));color:var(--ink);background:var(--card);max-height:90vh;overflow:auto}dialog::backdrop{background:#1b1640a8}
-#toast{position:fixed;inset-inline:16px;top:14px;margin:auto;width:fit-content;max-width:calc(100vw - 32px);background:var(--ink);color:#fff;border-radius:16px;padding:10px 18px;z-index:60;opacity:0;transition:.25s;pointer-events:none}#toast.on{opacity:1;pointer-events:auto}#toast button{min-height:34px;padding:2px 12px;margin-inline-start:10px}
+dialog{border:0;border-radius:26px;padding:22px;width:calc(100vw - 28px);max-width:460px;color:var(--ink);background:var(--card);max-height:90vh;overflow:auto}dialog::backdrop{background:#1b1640a8}
+#toast{position:fixed;left:16px;right:16px;top:14px;margin:auto;width:fit-content;max-width:calc(100vw - 32px);background:var(--ink);color:#fff;border-radius:16px;padding:10px 18px;z-index:60;opacity:0;transition:.25s;pointer-events:none}#toast.on{opacity:1;pointer-events:auto}#toast button{min-height:34px;padding:2px 12px;margin-inline-start:10px}
+/* متصفحات التلفزيون القديمة */
+.old .row>*{margin:3px 5px}.old :focus{outline:5px solid #ffc531;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 body{background:#fff}
@@ -43,276 +45,1232 @@ section+section{margin-top:28px}details summary{cursor:pointer;font-weight:700;m
 </style></head><body>
 <header><svg class="sc" viewBox="0 0 1200 110" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M0 60C200 10 380 80 600 50S1000 10 1200 60V110H0z" fill="#f08a6a"/><path d="M150 70v-26l26-22 26 22v26z" fill="#ffe9c4"/><path d="M143 46l33-28 33 28" stroke="#c2334d" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="169" y="50" width="14" height="20" fill="#8a5a34"/><path d="M0 90C300 50 700 110 1200 78V110H0z" fill="#fff"/></svg><div class="in" id="hd"><h1>موقع ماما</h1><p>لحظة، نجهّز البيت…</p></div></header>
 <div class="tabs"><div id="tabs"></div></div><main id="main"></main>
-<script>/* ===== نجوم بيتنا: النواة المشتركة ===== */
-const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const pad=n=>String(n).padStart(2,'0'),uid=()=>Math.random().toString(36).slice(2,9);
-const dkey=(d=new Date())=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
-const mins=s=>{const[a,b]=String(s||'0:0').split(':');return a*60+ +b};
-const nowM=(d=new Date())=>d.getHours()*60+d.getMinutes()+d.getSeconds()/60;
-const clock=m=>{m=((Math.round(m)%1440)+1440)%1440;const h=Math.floor(m/60);return (h%12||12)+':'+pad(m%60)+' '+(h<12?'ص':'م')};
-const tsClock=t=>clock(Math.floor(nowM(new Date(t))));
-const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
-const DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
-const PR=[['fajr','الفجر','Fajr'],['dhuhr','الظهر','Dhuhr'],['asr','العصر','Asr'],['maghrib','المغرب','Maghrib'],['isha','العشاء','Isha']];
-const CITY={'الرياض':[24.7136,46.6753],'جدة':[21.4858,39.1925],'مكة المكرمة':[21.4225,39.8262],'المدينة المنورة':[24.4672,39.6111],'الدمام':[26.4207,50.0888],'الأحساء':[25.3833,49.5867],'الطائف':[21.2703,40.4158],'أبها':[18.2164,42.5053],'تبوك':[28.3838,36.555],'بريدة':[26.326,43.975],'حائل':[27.5114,41.7208],'جازان':[16.8892,42.5611],'نجران':[17.4933,44.1277],'الباحة':[20.0129,41.4677],'عرعر':[30.9753,41.0381],'سكاكا':[29.9697,40.2064]};
-
-/* مواقيت الصلاة: طريقة أم القرى (الفجر 18.5°، العشاء بعد المغرب 90 دقيقة، وفي رمضان 120) */
-function prayTimes(date,cfg){
-  const[lat,lng]=CITY[cfg.city]||CITY['الرياض'],R=Math.PI/180,off=cfg.off||{};
-  const s=x=>Math.sin(x*R),c=x=>Math.cos(x*R),fix=(a,b)=>((a%b)+b)%b;
-  const jd=Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/864e5+2440587.5-lng/360;
-  const sun=t=>{const D=jd+t/24-2451545,g=357.529+.98560028*D,q=280.459+.98564736*D,L=q+1.915*s(g)+.02*s(2*g),e=23.439-.00000036*D;
-    return{dec:Math.asin(s(e)*s(L))/R,eq:fix(q/15-fix(Math.atan2(c(e)*s(L),c(L))/R/15,24)+12,24)-12}};
-  const mid=t=>fix(12-sun(t).eq,24);
-  const ang=(a,t,dir)=>mid(t)+dir*Math.acos((-s(a)-s(sun(t).dec)*s(lat))/(c(sun(t).dec)*c(lat)))/R/15;
-  const tz=-date.getTimezoneOffset()/60-lng/15,m=h=>Math.round((h+tz)*60);
-  const asrA=-Math.atan(1/(1+Math.tan(Math.abs(lat-sun(13).dec)*R)))/R;
-  let ram=false;try{ram=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{month:'numeric'}).format(date).match(/\d+/)[0]==='9'}catch{}
-  const o={fajr:m(ang(18.5,5,-1)),sunrise:m(ang(.833,6,-1)),dhuhr:m(mid(12)),asr:m(ang(asrA,13,1)),maghrib:m(ang(.833,18,1))};
-  o.isha=o.maghrib+(ram?120:90);
-  for(const[k]of PR)o[k]+=+off[k]||0;
-  o.end={fajr:o.sunrise,dhuhr:o.asr,asr:o.maghrib,maghrib:o.isha,isha:1440};
-  return o}
-const prayName=(k,d=new Date())=>k==='dhuhr'&&d.getDay()===5?'الظهر (الجمعة)':PR.find(p=>p[0]===k)[1];
-/* مقارنة وقت الصلاة بالوقت المفروض */
-function prayState(k,T,e){if(!e)return null;const m=nowM(new Date(e.t)),late=Math.max(0,Math.floor(m-T[k]));
-  return m<=T[k]+30?{c:'a',s:'في أول الوقت',late,pts:3}:m<T.end[k]?{c:'b',s:'في وقتها',late,pts:2}:{c:'c',s:'بعد خروج وقتها',late,pts:1}}
-const span=m=>m<1?'مع الأذان':m<60?`بعد الأذان بـ ${m} د`:`بعد الأذان بـ ${Math.floor(m/60)} س${m%60?` و${m%60} د`:''}`;
-
-/* الروتين الصحي المبدئي */
-const ALL=[0,1,2,3,4,5,6],SCH=[0,1,2,3,4];
-const seedTasks=()=>[
- ['06:00','الاستيقاظ وترتيب السرير','Wake up and make your bed','bed',0,'do',ALL,1],
- ['06:10','غسل الوجه وتفريش الأسنان','Wash your face and brush your teeth','tooth',0,'do',ALL,1],
- ['06:20','فطور صحي وكوب ماء','Healthy breakfast and a glass of water','plate',0,'do',ALL,1],
- ['13:00','غداء مع العائلة','Lunch with the family','plate',0,'do',ALL,1],
- ['13:30','ساعة الجوال','Phone hour','phone',60,'phone',ALL,1],
- ['15:15','وقت الدراسة','Study time','pencil',45,'study',SCH,3],
- ['16:05','حركة ولعب نشيط','Active play','ball',60,'do',ALL,2],
- ['17:30','ساعة التلفاز','TV hour','tv',60,'tv',ALL,1],
- ['19:00','عشاء خفيف','Light dinner','plate',0,'do',ALL,1],
- ['19:25','رسم وتلوين','Drawing and coloring','palette',25,'draw',ALL,2],
- ['19:55','وقت القراءة','Reading time','book',20,'read',ALL,3],
- ['20:15','تفريش الأسنان وتجهيز الحقيبة','Brush your teeth and pack your bag','bag',0,'do',ALL,1],
- ['20:30','وقت النوم وأذكاره','Bedtime','moon',0,'sleep',ALL,2]
-].map(([time,title,en,icon,dur,kind,days,pts],i)=>({id:'t'+(i+1),time,title,en,icon,dur,kind,days,pts,kids:[]}));
-const seedRewards=()=>[['أختار فيلم العائلة',30],['أختار عشاء الخميس',40],['نخبز كعكة مع بعض',50],['طلعة للحديقة أو المكتبة',80],['سهرة ألعاب عائلية',60]].map(([title,cost],i)=>({id:'r'+(i+1),title,cost}));
-const COL=['#e2445c','#2b7fc4','#e58a00','#2f8f5b','#8a4fb0','#0f8b8d'];
-
-/* ===== التخزين: على الجهاز، أو سحابي عن طريق Supabase ===== */
-const S={docs:new Map(),since:0,conf:null,role:'parent',kidsCode:'',online:true,subs:[],queue:[],
-  get(k){return this.docs.get(k)?.v??null},
-  keys(p){return[...this.docs.keys()].filter(k=>k.startsWith(p)&&this.docs.get(k).v!=null).sort()},
-  emit(){this.subs.forEach(f=>f())},
-  idb(){return this._db??=new Promise((ok,no)=>{const r=indexedDB.open(this.conf?'hs_cache_'+this.conf.c.slice(0,8):'hs_local',1);r.onupgradeneeded=()=>r.result.createObjectStore('d',{keyPath:'k'}).createIndex('ver','ver');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})},
-  async tx(mode,f){const d=await this.idb();return new Promise((ok,no)=>{const t=d.transaction('d',mode),q=f(t.objectStore('d'));t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>no(t.error)})},
-  async rpc(fn,body,conf=this.conf){const h={apikey:conf.k,'Content-Type':'application/json'};if(conf.k.startsWith('eyJ'))h.Authorization='Bearer '+conf.k;
-    const r=await fetch(conf.u.replace(/\/+$/,'')+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify({code:conf.c,...body})});
-    const j=await r.json().catch(()=>null);if(!r.ok){const e=Error(j?.message||r.status);e.status=r.status;throw e}return j},
-  async open(conf){this.conf=conf||null;this.queue=conf?LS.get('hs_q_'+conf.c.slice(0,8),[]):[];
-    try{for(const d of await this.tx('readonly',s=>s.getAll())||[]){this.docs.set(d.k,d);this.since=Math.max(this.since,d.ver)}}catch{}
-    this.purge();if(conf)for(const q of this.queue)this.apply(q);
-    await this.pull();setInterval(()=>this.pull(),conf?6000:2500)},
-  apply({k,v,merge}){let nv=v;if(merge){nv={...(this.get(k)||{})};for(const f in v)v[f]===null?delete nv[f]:nv[f]=v[f]}
-    const d={k,v:nv,ver:this.docs.get(k)?.ver||0};this.docs.set(k,d);return d},
-  async pull(){if(this.busy)return;this.busy=true;let ch=false;try{
-    if(this.conf){await this.flush();let from=Math.max(0,this.since-20),n;
-      do{const r=await this.rpc('hs_pull',{since:from});this.role=r.role;this.kidsCode=r.kids_code||'';n=r.docs.length;const fresh=[];
-        for(const d of r.docs){from=Math.max(from,d.ver);if(this.docs.get(d.k)?.ver===d.ver||this.queue.some(q=>q.k===d.k))continue;this.docs.set(d.k,d);fresh.push(d);ch=true}
-        if(fresh.length)await this.tx('readwrite',s=>{fresh.forEach(d=>s.put(d))}).catch(()=>{})}while(n===40);
-      this.since=Math.max(this.since,from);if(!this.online){this.online=true;ch=true}}
-    else{const ds=await this.tx('readonly',s=>s.index('ver').getAll(IDBKeyRange.lowerBound(this.since,true)))||[];
-      for(const d of ds){this.since=Math.max(this.since,d.ver);if(this.docs.get(d.k)?.ver!==d.ver){this.docs.set(d.k,d);ch=true}}}
-  }catch(e){this.err=e;if(this.conf&&this.online){this.online=false;ch=true}}finally{this.busy=false}if(ch){this.purge();this.emit()}},
-  async put(k,v,merge=false){const op={k,v,merge},d=this.apply(op);
-    if(this.conf){this.queue.push(op);this.saveQ();this.emit();this.flush().catch(()=>{});return}
-    try{await this.tx('readwrite',s=>{const g=s.get(k);g.onsuccess=()=>{const cur=g.result?.v||{};let nv=v;if(merge){nv={...cur};for(const f in v)v[f]===null?delete nv[f]:nv[f]=v[f]}
-      d.v=nv;d.ver=Math.max(Date.now()*8,(this.lastV||0)+1);this.lastV=d.ver;s.put({k,v:nv,ver:d.ver})}})}catch(e){toast('تعذّر الحفظ على هذا الجهاز')}
-    this.emit()},
-  /* الحذف الشهري: السجلات القديمة تُحذف، والنقاط تنتقل إلى رصيد الطفل */
-  oldKeys(docs,{cut,ms,draw}){const out=[];for(const{k,v}of docs){const p=k.split(':');if(p[0]==='log'?p[1]<cut:/^(msg|gift|hug|seen)$/.test(p[0])?+p[1]<ms:p[0]==='draw'?draw&&+p[2]<ms:p[0]==='req'&&v?.t<ms){out.push(k);if(p[0]==='req')out.push('ok:'+p[1])}}return out},
-  purge(){const c=this.get('clean');if(!c)return;const o=this.oldKeys(this.docs.values(),c).filter(k=>this.docs.has(k));if(!o.length)return;o.forEach(k=>this.docs.delete(k));this.tx('readwrite',s=>{o.forEach(k=>s.delete(k))}).catch(()=>{})},
-  async clean(){const c=CFG();if(!c)return;const days=+(c.keep??30);if(days<=0)return;const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-Math.max(30,days));const info={cut:dkey(d),ms:+d,draw:c.keepDraw===false};
-    if((this.get('clean')?.cut||'')>=info.cut)return;
-    if(this.conf){try{await this.flush();await this.rpc('hs_clean',{});this.noClean=false;await this.pull()}catch(e){this.noClean=e.status===404}return}
-    try{await this.tx('readwrite',s=>{const q=s.getAll();q.onsuccess=()=>{const all=q.result,m=new Map(all.map(x=>[x.k,x.v]));if((m.get('clean')?.cut||'')>=info.cut)return;const old=this.oldKeys(all,info).filter(k=>m.has(k)),w=(k,v)=>{this.lastV=Math.max(Date.now()*8,(this.lastV||0)+1);s.put({k,v,ver:this.lastV})};
-      for(const kid of m.get('cfg').kids){let e=0,o=0;for(const k of old){const v=m.get(k);if(!v)continue;if(k.startsWith('log:')&&k.endsWith(':'+kid.id)){for(const f in v)if(/^[dpb]\./.test(f))e+=v[f].pts||0}else if(k.startsWith('gift:')&&(v.kid===kid.id||v.kid==='all'))e+=v.pts;else if(k.startsWith('ok:')&&v.kid===kid.id&&v.yes)o+=v.cost}
-        const b=m.get('base:'+kid.id)||{pts:0,earned:0};w('base:'+kid.id,{pts:b.pts+e-o,earned:b.earned+e})}
-      old.forEach(k=>s.delete(k));w('clean',info)}});await this.pull()}catch{}},
-  saveQ(){LS.set('hs_q_'+this.conf.c.slice(0,8),this.queue)},
-  async flush(){if(this.fl)return this.fl;this.fl=(async()=>{while(this.queue.length){const q=this.queue[0];
-      try{const ver=await this.rpc('hs_put',{key:q.k,val:q.v,merge:q.merge});const d=this.docs.get(q.k);if(d&&!this.queue.slice(1).some(x=>x.k===q.k))d.ver=q.merge?0:ver}
-      catch(e){if(!(e.status>=400&&e.status<500&&e.status!==429))throw e;toast('لم تُحفظ إضافة: '+(e.message==='bad code'?'الرمز غير صحيح':e.message))}
-      this.queue.shift();this.saveQ()}})();try{await this.fl}finally{this.fl=null}}
+<script>var __defProp = Object.defineProperty;
+var __getOwnPropSymbols = Object.getOwnPropertySymbols;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __propIsEnum = Object.prototype.propertyIsEnumerable;
+var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __spreadValues = (a, b) => {
+  for (var prop in b || (b = {}))
+    if (__hasOwnProp.call(b, prop))
+      __defNormalProp(a, prop, b[prop]);
+  if (__getOwnPropSymbols)
+    for (var prop of __getOwnPropSymbols(b)) {
+      if (__propIsEnum.call(b, prop))
+        __defNormalProp(a, prop, b[prop]);
+    }
+  return a;
 };
-const CFG=()=>S.get('cfg');
-const logOf=(kid,day=dkey())=>S.get(`log:${day}:${kid}`)||{};
-const setLog=(kid,patch,day=dkey())=>S.put(`log:${day}:${kid}`,patch,true);
-const tasksOf=(kid,d=new Date())=>(CFG()?.tasks||[]).filter(t=>t.days.includes(d.getDay())&&(!t.kids?.length||t.kids.includes(kid))).sort((a,b)=>mins(a.time)-mins(b.time));
-const spent=(g,now=Date.now())=>g?(g.acc||0)+(g.on?now-g.on:0):0;
-const starsOn=(kid,day=dkey())=>{const l=logOf(kid,day);return Object.keys(l).filter(k=>/^[dp]\./.test(k)).length};
-function points(kid){let n=S.get('base:'+kid)?.pts||0;for(const k of S.keys('log:'))if(k.endsWith(':'+kid)){const l=S.get(k);for(const f in l)if(/^[dpb]\./.test(f))n+=l[f].pts||0}
-  for(const k of S.keys('gift:')){const g=S.get(k);if(g.kid===kid||g.kid==='all')n+=g.pts}
-  for(const k of S.keys('ok:')){const o=S.get(k);if(o.kid===kid&&o.yes)n-=o.cost}return n}
-const kidOf=id=>CFG()?.kids.find(k=>k.id===id);
-const avatar=(k,s=48)=>{const p=S.get('photo:'+k.id);return p?.d?.startsWith('data:image/')?`<img class="av" alt="" width="${s}" height="${s}" style="width:${s}px;height:${s}px" src="${esc(p.d)}">`:`<span class="av" style="width:${s}px;height:${s}px;background:${esc(k.color)};font-size:${s*.46}px">${esc(k.name[0])}</span>`};
-
-/* ===== الصوت ===== */
-let AC;const ac=()=>{AC??=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC};
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-function note(f,t,d=.5,g=.2,type='sine'){const a=ac(),o=a.createOscillator(),v=a.createGain(),s=a.currentTime+t;o.type=type;o.frequency.value=f;v.gain.setValueAtTime(0,s);v.gain.linearRampToValueAtTime(g,s+.02);v.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(v).connect(a.destination);o.start(s);o.stop(s+d)}
-function clap(t){const a=ac(),n=a.sampleRate*.09,b=a.createBuffer(1,n,a.sampleRate),x=b.getChannelData(0);for(let i=0;i<n;i++)x[i]=(Math.random()*2-1)*(1-i/n)**3;const s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();f.type='bandpass';f.frequency.value=1300;g.gain.value=.5;s.buffer=b;s.connect(f).connect(g).connect(a.destination);s.start(a.currentTime+t)}
-const SND={bell:()=>[[784,0],[1047,.22],[1319,.44],[1047,.75]].forEach(([f,t])=>{note(f,t,1.1,.22);note(f*2,t,.6,.05)}),
- cheer:()=>{[523,659,784,1047].forEach((f,i)=>note(f,i*.1,.45,.2,'triangle'));for(let i=0;i<16;i++)clap(.35+i*.085+Math.random()*.04)},
- soft:()=>[[659,0],[523,.3]].forEach(([f,t])=>note(f,t,.8,.16)),night:()=>[[523,0],[440,.5],[349,1]].forEach(([f,t])=>note(f,t,1.4,.16)),pop:()=>note(880,0,.15,.15,'triangle')};
-let player;function playData(d){return new Promise(ok=>{if(!d)return ok(false);const a=player=new Audio(d);a.onended=()=>ok(true);a.onerror=()=>ok(false);a.play().catch(()=>ok(false));setTimeout(()=>ok(true),25000)})}
-let voices=[];const loadV=()=>voices=window.speechSynthesis?.getVoices()||[];loadV();if(window.speechSynthesis)speechSynthesis.onvoiceschanged=loadV;
-const hasAr=()=>voices.some(v=>/^ar/i.test(v.lang));
-function speak(text,lang='ar'){return new Promise(ok=>{const v=voices.filter(v=>v.lang.toLowerCase().startsWith(lang)).sort((a,b)=>/SA/.test(b.lang)-/SA/.test(a.lang))[0];
-  if(!window.speechSynthesis||!v)return ok(false);const u=new SpeechSynthesisUtterance(text);u.voice=v;u.lang=v.lang;u.rate=.92;u.pitch=1.05;u.onend=()=>ok(true);u.onerror=()=>ok(false);speechSynthesis.speak(u);setTimeout(()=>ok(true),15000)})}
-const voiceFor=(kid,what)=>(S.get(`voice:${kid}:${what}`)||S.get(`voice:all:${what}`))?.d;
-
-/* الأذان: ملف صوتي ترفعه الأم، يُحفظ أجزاءً صغيرة. fajr للفجر وday لبقية الصلوات */
-const adhanInfo=s=>S.get('adhan:'+s);
-function adhanData(p){for(const s of p==='fajr'?['fajr','day']:['day']){const i=adhanInfo(s);if(!i)continue;let d='';for(let n=0;n<i.n;n++){const c=S.get(`adhan:${s}:${i.id}:${n}`);if(!c){d='';break}d+=c.d}if(d)return'data:'+i.type+';base64,'+d}return null}
-let azan=null;const stopAdhan=()=>azan?.();
-function playAdhan(p){const d=adhanData(p);if(!d)return Promise.resolve(false);stopAdhan();return new Promise(ok=>{const b=atob(d.split(',')[1]),u8=Uint8Array.from(b,c=>c.charCodeAt(0)),url=URL.createObjectURL(new Blob([u8],{type:d.slice(5,d.indexOf(';'))})),a=new Audio(url);let done=0;
-  const end=v=>{if(done)return;done=1;clearTimeout(tm);a.pause();URL.revokeObjectURL(url);azan=null;ok(v)},tm=setTimeout(()=>end(true),6e5);azan=()=>end(true);a.volume=Math.min(1,(+(CFG()?.avol??100))/100);a.onended=()=>end(true);a.onerror=()=>end(false);a.play().catch(()=>end(false))})}
-
-/* إرسال لجوال الطفل عن طريق تطبيق ntfy المجاني */
-async function push(kid,title,message){if(!kid?.ntfy)return false;try{const r=await fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({topic:kid.ntfy,title,message,priority:4,tags:['star2']})});return r.ok}catch{return false}}
-
-let toastT;function toast(msg,act,fn){let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.append(t)}t.textContent=msg;if(act){const b=document.createElement('button');b.textContent=act;b.onclick=()=>{t.className='';fn()};t.append(b)}t.className='on';clearTimeout(toastT);toastT=setTimeout(()=>t.className='',act?7000:3200)}
-function modal(html){const d=document.createElement('dialog');d.innerHTML=html;document.body.append(d);d.addEventListener('close',()=>d.remove());d.addEventListener('click',e=>{if(e.target.closest('[data-x]'))d.close()});d.showModal();return d}
-
-/* ===== الرسومات ===== */
-const IC={
-bed:'<path d="M4 14v26M44 28v12" stroke="#8a5a34" stroke-width="4" stroke-linecap="round"/><rect x="5" y="26" width="39" height="10" rx="3" fill="#e2445c"/><rect x="8" y="18" width="13" height="9" rx="4" fill="#fff" stroke="#d9d2ea" stroke-width="1.5"/><path d="M20 27c4-7 20-7 23 0z" fill="#ff8fa0"/>',
-tooth:'<path d="M24 12c-4-4-14-3-14 7 0 8 4 10 5 18 1 5 5 5 6-1 1-5 5-5 6 0 1 6 5 6 6 1 1-8 5-10 5-18 0-10-10-11-14-7z" fill="#fff" stroke="#8fc7e8" stroke-width="2.5"/><path d="M16 17c1-2 3-3 5-2" stroke="#8fc7e8" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M39 6l1.500 3.500L44 11l-3.500 1.500L39 16l-1.500-3.500L34 11l3.500-1.500z" fill="#ffc531"/>',
-plate:'<circle cx="24" cy="25" r="18" fill="#fff" stroke="#8fc7e8" stroke-width="2.500"/><circle cx="24" cy="25" r="12" fill="#e9f5fc"/><path d="M17 26c0-6 5-8 7-5 2-3 7-1 7 5s-4 9-7 7c-3 2-7-1-7-7z" fill="#e2445c"/><path d="M24 20c0-3 2-5 5-5-1 3-2 5-5 5z" fill="#2f8f5b"/>',
-phone:'<rect x="13" y="4" width="22" height="40" rx="5" fill="#2a2352"/><rect x="16" y="9" width="16" height="28" rx="2" fill="#8fd3f4"/><path d="M24 17l2 4 4 .6-3 3 .7 4.200L24 27l-3.700 1.800.7-4.200-3-3 4-.6z" fill="#ffc531"/><circle cx="24" cy="40.500" r="1.600" fill="#fff"/>',
-tv:'<path d="M17 5l7 7 7-7" stroke="#8a5a34" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="4" y="12" width="40" height="27" rx="6" fill="#e58a00"/><rect x="9" y="16" width="26" height="19" rx="4" fill="#cdeffd"/><path d="M9 31c6-8 9-3 13-6s8-4 13 2v4a4 4 0 01-4 4H13a4 4 0 01-4-4z" fill="#2f8f5b"/><circle cx="39.500" cy="20" r="2" fill="#fff"/><circle cx="39.500" cy="27" r="2" fill="#fff"/><path d="M12 39l-2 4M36 39l2 4" stroke="#8a5a34" stroke-width="3" stroke-linecap="round"/>',
-pencil:'<rect x="6" y="8" width="28" height="34" rx="4" fill="#fff" stroke="#8fc7e8" stroke-width="2.500"/><path d="M12 17h16M12 24h16M12 31h9" stroke="#b9d9ec" stroke-width="2.500" stroke-linecap="round"/><path d="M22 36l2-7L38 13l5 5-14 16z" fill="#ffc531"/><path d="M38 13l3-3 5 5-3 3z" fill="#e2445c"/><path d="M22 36l2-7 5 5z" fill="#2a2352"/>',
-ball:'<circle cx="24" cy="24" r="19" fill="#fff"/><path d="M24 5a19 19 0 0116.500 9.500L24 24z" fill="#e2445c"/><path d="M40.500 33.500A19 19 0 0124 43V24z" fill="#2b7fc4"/><path d="M7.500 33.500a19 19 0 010-19L24 24z" fill="#ffc531"/><circle cx="24" cy="24" r="4.500" fill="#fff"/><circle cx="24" cy="24" r="19" fill="none" stroke="#2a235233" stroke-width="2"/>',
-palette:'<path d="M24 6C13 6 4 14 4 25s9 18 17 18c5 0 4-4 3-6-2-4 1-7 5-7h6c5 0 9-3 9-9C44 12 35 6 24 6z" fill="#e9b478"/><circle cx="14" cy="22" r="3.800" fill="#e2445c"/><circle cx="21" cy="14" r="3.800" fill="#ffc531"/><circle cx="31" cy="14" r="3.800" fill="#2f8f5b"/><circle cx="37" cy="22" r="3.800" fill="#2b7fc4"/><circle cx="14" cy="32" r="3.800" fill="#8a4fb0"/>',
-book:'<path d="M24 13C19 8 11 8 4 10v28c7-2 15-2 20 3z" fill="#2b7fc4"/><path d="M24 13c5-5 13-5 20-3v28c-7-2-15-2-20 3z" fill="#e2445c"/><path d="M24 15c-4-4-10-4-16-3v23c6-1 12-1 16 3zM24 15c4-4 10-4 16-3v23c-6-1-12-1-16 3z" fill="#fff"/><path d="M12 18c3-.5 6 0 8 1M12 24c3-.5 6 0 8 1M36 18c-3-.5-6 0-8 1M36 24c-3-.5-6 0-8 1" stroke="#b9d9ec" stroke-width="2.200" fill="none" stroke-linecap="round"/>',
-bag:'<path d="M17 12c0-9 14-9 14 0" stroke="#17645f" stroke-width="3.500" fill="none"/><rect x="8" y="11" width="32" height="32" rx="9" fill="#0f8b8d"/><rect x="13" y="26" width="22" height="13" rx="4" fill="#ffc531"/><path d="M13 31h22" stroke="#c98d00" stroke-width="2"/><rect x="17" y="17" width="14" height="4" rx="2" fill="#0a6365"/>',
-moon:'<path d="M33 37A19 19 0 1127 6a15 15 0 006 31z" fill="#ffc531"/><path d="M38 9l1.500 3.500L43 14l-3.500 1.500L38 19l-1.500-3.500L33 14l3.500-1.500zM40 25l1 2.500 2.500 1-2.500 1-1 2.500-1-2.500-2.500-1 2.500-1z" fill="#8a4fb0"/><path d="M15 23c1 2 3 2 4 0M14 31c2 2 5 2 7 0" stroke="#a87400" stroke-width="2" fill="none" stroke-linecap="round"/>',
-pray:'<path d="M11 22C11 12 24 10 24 4c0 6 13 8 13 18v21H11z" fill="#2f8f5b"/><path d="M17 26c0-6 7-7 7-11 0 4 7 5 7 11v17H17z" fill="#ffe7a3"/><path d="M24 4v-2" stroke="#ffc531" stroke-width="3" stroke-linecap="round"/><rect x="3" y="14" width="6" height="29" rx="2" fill="#2f8f5b"/><rect x="39" y="14" width="6" height="29" rx="2" fill="#2f8f5b"/><path d="M3 14l3-8 3 8zM39 14l3-8 3 8z" fill="#ffc531"/>',
-star:'<path d="M24 4l6 13 14 1.500-10.500 9.500L36.500 42 24 35 11.500 42l3-14L4 18.500 18 17z" fill="#ffc531" stroke="#e58a00" stroke-width="2" stroke-linejoin="round"/>',
-gift:'<rect x="7" y="21" width="34" height="22" rx="4" fill="#e2445c"/><rect x="4" y="14" width="40" height="9" rx="3" fill="#ff7387"/><rect x="20" y="14" width="8" height="29" fill="#ffc531"/><path d="M24 14C14 14 13 4 19 5c4 .5 5 9 5 9zM24 14c10 0 11-10 5-9-4 .5-5 9-5 9z" fill="#ffc531"/>',
-heart:'<path d="M24 42C8 31 4 23 6 15 9 6 20 6 24 14c4-8 15-8 18 1 2 8-2 16-18 27z" fill="#e2445c"/><path d="M12 18c0-4 3-6 6-6" stroke="#ff9fae" stroke-width="3" fill="none" stroke-linecap="round"/>',
-drop:'<path d="M24 4c8 12 13 18 13 25a13 13 0 01-26 0C11 22 16 16 24 4z" fill="#3fa9e0"/><path d="M17 29a7 7 0 006 7" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>',
-home:'<path d="M5 23L24 6l19 17" stroke="#e2445c" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 22v20h28V22L24 10z" fill="#ffe2b0"/><rect x="20" y="29" width="9" height="13" rx="2" fill="#8a5a34"/>',
-mic:'<rect x="17" y="4" width="14" height="24" rx="7" fill="#e2445c"/><path d="M10 22a14 14 0 0028 0M24 36v7M16 43h16" stroke="#2a2352" stroke-width="3.500" fill="none" stroke-linecap="round"/>'};
-const ICN={bed:'سرير',tooth:'أسنان',plate:'طعام',drop:'ماء',pencil:'دراسة',book:'كتاب',palette:'ألوان',ball:'كرة',phone:'جوال',tv:'تلفاز',bag:'حقيبة',home:'بيت',heart:'قلب',moon:'نوم',star:'نجمة',gift:'هدية'};
-const ico=(n,s=44)=>`<svg viewBox="0 0 48 48" width="${s}" height="${s}" style="flex:none" aria-hidden="true">${IC[n]||IC.star}</svg>`;
+var __async = (__this, __arguments, generator) => {
+  return new Promise((resolve, reject) => {
+    var fulfilled = (value) => {
+      try {
+        step(generator.next(value));
+      } catch (e) {
+        reject(e);
+      }
+    };
+    var rejected = (value) => {
+      try {
+        step(generator.throw(value));
+      } catch (e) {
+        reject(e);
+      }
+    };
+    var step = (x) => x.done ? resolve(x.value) : Promise.resolve(x.value).then(fulfilled, rejected);
+    step((generator = generator.apply(__this, __arguments)).next());
+  });
+};
+{
+  const P = (o, n, f) => {
+    if (!o[n]) Object.defineProperty(o, n, { value: f, configurable: true, writable: true });
+  };
+  P(Array.prototype, "flatMap", function(f) {
+    return this.reduce((a, x, i) => a.concat(f(x, i, this)), []);
+  });
+  P(Object, "entries", (o) => Object.keys(o).map((k) => [k, o[k]]));
+  P(Object, "values", (o) => Object.keys(o).map((k) => o[k]));
+  P(String.prototype, "padStart", function(n, c) {
+    let s = String(this);
+    while (s.length < n) s = (c || " ") + s;
+    return s;
+  });
+  P(Element.prototype, "append", function(...a) {
+    a.forEach((x) => this.appendChild(typeof x === "string" ? document.createTextNode(x) : x));
+  });
+  if (!(window.CSS && CSS.supports("inset", "0"))) document.documentElement.classList.add("old");
+}
+const HOME = { u: "https://ijuizrizdgdyjgspccsj.supabase.co", k: "sb_publishable_NufiS4hAdoV_sYQsuUD6Wg_a07fWjht" };
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s != null ? s : "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const pad = (n) => String(n).padStart(2, "0"), uid = () => Math.random().toString(36).slice(2, 9);
+const dkey = (d = /* @__PURE__ */ new Date()) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const mins = (s) => {
+  const [a, b] = String(s || "0:0").split(":");
+  return a * 60 + +b;
+};
+const nowM = (d = /* @__PURE__ */ new Date()) => d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
+const clock = (m) => {
+  m = (Math.round(m) % 1440 + 1440) % 1440;
+  const h = Math.floor(m / 60);
+  return (h % 12 || 12) + ":" + pad(m % 60) + " " + (h < 12 ? "ص" : "م");
+};
+const tsClock = (t) => clock(Math.floor(nowM(new Date(t))));
+const LS = { get(k, d) {
+  var _a;
+  try {
+    return (_a = JSON.parse(localStorage.getItem(k))) != null ? _a : d;
+  } catch (e) {
+    return d;
+  }
+}, set(k, v) {
+  try {
+    localStorage.setItem(k, JSON.stringify(v));
+  } catch (e) {
+  }
+}, del(k) {
+  try {
+    localStorage.removeItem(k);
+  } catch (e) {
+  }
+} };
+const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+const PR = [["fajr", "الفجر", "Fajr"], ["dhuhr", "الظهر", "Dhuhr"], ["asr", "العصر", "Asr"], ["maghrib", "المغرب", "Maghrib"], ["isha", "العشاء", "Isha"]];
+const CITY = { "الرياض": [24.7136, 46.6753], "جدة": [21.4858, 39.1925], "مكة المكرمة": [21.4225, 39.8262], "المدينة المنورة": [24.4672, 39.6111], "الدمام": [26.4207, 50.0888], "الأحساء": [25.3833, 49.5867], "الطائف": [21.2703, 40.4158], "أبها": [18.2164, 42.5053], "تبوك": [28.3838, 36.555], "بريدة": [26.326, 43.975], "حائل": [27.5114, 41.7208], "جازان": [16.8892, 42.5611], "نجران": [17.4933, 44.1277], "الباحة": [20.0129, 41.4677], "عرعر": [30.9753, 41.0381], "سكاكا": [29.9697, 40.2064] };
+function prayTimes(date, cfg) {
+  const [lat, lng] = CITY[cfg.city] || CITY["الرياض"], R = Math.PI / 180, off = cfg.off || {};
+  const s = (x) => Math.sin(x * R), c = (x) => Math.cos(x * R), fix = (a, b) => (a % b + b) % b;
+  const jd = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 864e5 + 24405875e-1 - lng / 360;
+  const sun = (t) => {
+    const D = jd + t / 24 - 2451545, g = 357.529 + 0.98560028 * D, q = 280.459 + 0.98564736 * D, L = q + 1.915 * s(g) + 0.02 * s(2 * g), e = 23.439 - 36e-8 * D;
+    return { dec: Math.asin(s(e) * s(L)) / R, eq: fix(q / 15 - fix(Math.atan2(c(e) * s(L), c(L)) / R / 15, 24) + 12, 24) - 12 };
+  };
+  const mid = (t) => fix(12 - sun(t).eq, 24);
+  const ang = (a, t, dir) => mid(t) + dir * Math.acos((-s(a) - s(sun(t).dec) * s(lat)) / (c(sun(t).dec) * c(lat))) / R / 15;
+  const tz = -date.getTimezoneOffset() / 60 - lng / 15, m = (h) => Math.round((h + tz) * 60);
+  const asrA = -Math.atan(1 / (1 + Math.tan(Math.abs(lat - sun(13).dec) * R))) / R;
+  let ram = false;
+  try {
+    ram = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { month: "numeric" }).format(date).match(/\d+/)[0] === "9";
+  } catch (e) {
+  }
+  const o = { fajr: m(ang(18.5, 5, -1)), sunrise: m(ang(0.833, 6, -1)), dhuhr: m(mid(12)), asr: m(ang(asrA, 13, 1)), maghrib: m(ang(0.833, 18, 1)) };
+  o.isha = o.maghrib + (ram ? 120 : 90);
+  for (const [k] of PR) o[k] += +off[k] || 0;
+  o.end = { fajr: o.sunrise, dhuhr: o.asr, asr: o.maghrib, maghrib: o.isha, isha: 1440 };
+  return o;
+}
+const prayName = (k, d = /* @__PURE__ */ new Date()) => k === "dhuhr" && d.getDay() === 5 ? "الظهر (الجمعة)" : PR.find((p) => p[0] === k)[1];
+function prayState(k, T, e) {
+  if (!e) return null;
+  const m = nowM(new Date(e.t)), late = Math.max(0, Math.floor(m - T[k]));
+  return m <= T[k] + 30 ? { c: "a", s: "في أول الوقت", late, pts: 3 } : m < T.end[k] ? { c: "b", s: "في وقتها", late, pts: 2 } : { c: "c", s: "بعد خروج وقتها", late, pts: 1 };
+}
+const span = (m) => m < 1 ? "مع الأذان" : m < 60 ? "بعد الأذان بـ ".concat(m, " د") : "بعد الأذان بـ ".concat(Math.floor(m / 60), " س").concat(m % 60 ? " و".concat(m % 60, " د") : "");
+const ALL = [0, 1, 2, 3, 4, 5, 6], SCH = [0, 1, 2, 3, 4];
+const seedTasks = () => [
+  ["06:00", "الاستيقاظ وترتيب السرير", "Wake up and make your bed", "bed", 0, "do", ALL, 1],
+  ["06:10", "غسل الوجه وتفريش الأسنان", "Wash your face and brush your teeth", "tooth", 0, "do", ALL, 1],
+  ["06:20", "فطور صحي وكوب ماء", "Healthy breakfast and a glass of water", "plate", 0, "do", ALL, 1],
+  ["13:00", "غداء مع العائلة", "Lunch with the family", "plate", 0, "do", ALL, 1],
+  ["13:30", "ساعة الجوال", "Phone hour", "phone", 60, "phone", ALL, 1],
+  ["15:15", "وقت الدراسة", "Study time", "pencil", 45, "study", SCH, 3],
+  ["16:05", "حركة ولعب نشيط", "Active play", "ball", 60, "do", ALL, 2],
+  ["17:30", "ساعة التلفاز", "TV hour", "tv", 60, "tv", ALL, 1],
+  ["19:00", "عشاء خفيف", "Light dinner", "plate", 0, "do", ALL, 1],
+  ["19:25", "رسم وتلوين", "Drawing and coloring", "palette", 25, "draw", ALL, 2],
+  ["19:55", "وقت القراءة", "Reading time", "book", 20, "read", ALL, 3],
+  ["20:15", "تفريش الأسنان وتجهيز الحقيبة", "Brush your teeth and pack your bag", "bag", 0, "do", ALL, 1],
+  ["20:30", "وقت النوم وأذكاره", "Bedtime", "moon", 0, "sleep", ALL, 2]
+].map(([time, title, en, icon, dur, kind, days, pts], i) => ({ id: "t" + (i + 1), time, title, en, icon, dur, kind, days, pts, kids: [] }));
+const seedRewards = () => [["أختار فيلم العائلة", 30], ["أختار عشاء الخميس", 40], ["نخبز كعكة مع بعض", 50], ["طلعة للحديقة أو المكتبة", 80], ["سهرة ألعاب عائلية", 60]].map(([title, cost], i) => ({ id: "r" + (i + 1), title, cost }));
+const COL = ["#e2445c", "#2b7fc4", "#e58a00", "#2f8f5b", "#8a4fb0", "#0f8b8d"];
+const S = {
+  docs: /* @__PURE__ */ new Map(),
+  since: 0,
+  conf: null,
+  role: "parent",
+  kidsCode: "",
+  online: true,
+  subs: [],
+  queue: [],
+  get(k) {
+    var _a, _b;
+    return (_b = (_a = this.docs.get(k)) == null ? void 0 : _a.v) != null ? _b : null;
+  },
+  keys(p) {
+    return [...this.docs.keys()].filter((k) => k.startsWith(p) && this.docs.get(k).v != null).sort();
+  },
+  emit() {
+    this.subs.forEach((f) => f());
+  },
+  idb() {
+    var _a;
+    return (_a = this._db) != null ? _a : this._db = new Promise((ok, no) => {
+      const r = indexedDB.open(this.conf ? "hs_cache_" + this.conf.c.slice(0, 8) : "hs_local", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("d", { keyPath: "k" }).createIndex("ver", "ver");
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => no(r.error);
+    });
+  },
+  tx(mode, f) {
+    return __async(this, null, function* () {
+      const d = yield this.idb();
+      return new Promise((ok, no) => {
+        const t = d.transaction("d", mode), q = f(t.objectStore("d"));
+        t.oncomplete = () => ok(q == null ? void 0 : q.result);
+        t.onerror = t.onabort = () => no(t.error);
+      });
+    });
+  },
+  rpc(_0, _1) {
+    return __async(this, arguments, function* (fn, body, conf = this.conf) {
+      const h = { apikey: conf.k, "Content-Type": "application/json" };
+      if (conf.k.startsWith("eyJ")) h.Authorization = "Bearer " + conf.k;
+      const r = yield fetch(conf.u.replace(/\/+$/, "") + "/rest/v1/rpc/" + fn, { method: "POST", headers: h, body: JSON.stringify(__spreadValues({ code: conf.c }, body)) });
+      const j = yield r.json().catch(() => null);
+      if (!r.ok) {
+        const e = Error((j == null ? void 0 : j.message) || r.status);
+        e.status = r.status;
+        throw e;
+      }
+      return j;
+    });
+  },
+  open(conf) {
+    return __async(this, null, function* () {
+      this.conf = conf || null;
+      this.queue = conf ? LS.get("hs_q_" + conf.c.slice(0, 8), []) : [];
+      try {
+        for (const d of (yield this.tx("readonly", (s) => s.getAll())) || []) {
+          this.docs.set(d.k, d);
+          this.since = Math.max(this.since, d.ver);
+        }
+      } catch (e) {
+      }
+      this.purge();
+      if (conf) for (const q of this.queue) this.apply(q);
+      yield this.pull();
+      setInterval(() => this.pull(), conf ? 6e3 : 2500);
+    });
+  },
+  apply({ k, v, merge }) {
+    var _a;
+    let nv = v;
+    if (merge) {
+      nv = __spreadValues({}, this.get(k) || {});
+      for (const f in v) v[f] === null ? delete nv[f] : nv[f] = v[f];
+    }
+    const d = { k, v: nv, ver: ((_a = this.docs.get(k)) == null ? void 0 : _a.ver) || 0 };
+    this.docs.set(k, d);
+    return d;
+  },
+  pull() {
+    return __async(this, null, function* () {
+      var _a, _b;
+      if (this.busy) return;
+      this.busy = true;
+      let ch = false;
+      try {
+        if (this.conf) {
+          yield this.flush();
+          let from = Math.max(0, this.since - 20), n;
+          do {
+            const r = yield this.rpc("hs_pull", { since: from });
+            this.role = r.role;
+            this.kidsCode = r.kids_code || "";
+            n = r.docs.length;
+            const fresh = [];
+            for (const d of r.docs) {
+              from = Math.max(from, d.ver);
+              if (((_a = this.docs.get(d.k)) == null ? void 0 : _a.ver) === d.ver || this.queue.some((q) => q.k === d.k)) continue;
+              this.docs.set(d.k, d);
+              fresh.push(d);
+              ch = true;
+            }
+            if (fresh.length) yield this.tx("readwrite", (s) => {
+              fresh.forEach((d) => s.put(d));
+            }).catch(() => {
+            });
+          } while (n === 40);
+          this.since = Math.max(this.since, from);
+          if (!this.online) {
+            this.online = true;
+            ch = true;
+          }
+        } else {
+          const ds = (yield this.tx("readonly", (s) => s.index("ver").getAll(IDBKeyRange.lowerBound(this.since, true)))) || [];
+          for (const d of ds) {
+            this.since = Math.max(this.since, d.ver);
+            if (((_b = this.docs.get(d.k)) == null ? void 0 : _b.ver) !== d.ver) {
+              this.docs.set(d.k, d);
+              ch = true;
+            }
+          }
+        }
+      } catch (e) {
+        this.err = e;
+        if (this.conf && this.online) {
+          this.online = false;
+          ch = true;
+        }
+      } finally {
+        this.busy = false;
+      }
+      if (ch) {
+        this.purge();
+        this.emit();
+      }
+    });
+  },
+  put(k, v, merge = false) {
+    return __async(this, null, function* () {
+      const op = { k, v, merge }, d = this.apply(op);
+      if (this.conf) {
+        this.queue.push(op);
+        this.saveQ();
+        this.emit();
+        this.flush().catch(() => {
+        });
+        return;
+      }
+      try {
+        yield this.tx("readwrite", (s) => {
+          const g = s.get(k);
+          g.onsuccess = () => {
+            var _a;
+            const cur = ((_a = g.result) == null ? void 0 : _a.v) || {};
+            let nv = v;
+            if (merge) {
+              nv = __spreadValues({}, cur);
+              for (const f in v) v[f] === null ? delete nv[f] : nv[f] = v[f];
+            }
+            d.v = nv;
+            d.ver = Math.max(Date.now() * 8, (this.lastV || 0) + 1);
+            this.lastV = d.ver;
+            s.put({ k, v: nv, ver: d.ver });
+          };
+        });
+      } catch (e) {
+        toast("تعذّر الحفظ على هذا الجهاز");
+      }
+      this.emit();
+    });
+  },
+  /* الحذف الشهري: السجلات القديمة تُحذف، والنقاط تنتقل إلى رصيد الطفل */
+  oldKeys(docs, { cut, ms, draw }) {
+    const out = [];
+    for (const { k, v } of docs) {
+      const p = k.split(":");
+      if (p[0] === "log" ? p[1] < cut : /^(msg|gift|hug|seen)$/.test(p[0]) ? +p[1] < ms : p[0] === "draw" ? draw && +p[2] < ms : p[0] === "req" && (v == null ? void 0 : v.t) < ms) {
+        out.push(k);
+        if (p[0] === "req") out.push("ok:" + p[1]);
+      }
+    }
+    return out;
+  },
+  purge() {
+    const c = this.get("clean");
+    if (!c) return;
+    const o = this.oldKeys(this.docs.values(), c).filter((k) => this.docs.has(k));
+    if (!o.length) return;
+    o.forEach((k) => this.docs.delete(k));
+    this.tx("readwrite", (s) => {
+      o.forEach((k) => s.delete(k));
+    }).catch(() => {
+    });
+  },
+  clean() {
+    return __async(this, null, function* () {
+      var _a, _b;
+      const c = CFG();
+      if (!c) return;
+      const days = +((_a = c.keep) != null ? _a : 30);
+      if (days <= 0) return;
+      const d = /* @__PURE__ */ new Date();
+      d.setHours(0, 0, 0, 0);
+      d.setDate(d.getDate() - Math.max(30, days));
+      const info = { cut: dkey(d), ms: +d, draw: c.keepDraw === false };
+      if ((((_b = this.get("clean")) == null ? void 0 : _b.cut) || "") >= info.cut) return;
+      if (this.conf) {
+        try {
+          yield this.flush();
+          yield this.rpc("hs_clean", {});
+          this.noClean = false;
+          yield this.pull();
+        } catch (e) {
+          this.noClean = e.status === 404;
+        }
+        return;
+      }
+      try {
+        yield this.tx("readwrite", (s) => {
+          const q = s.getAll();
+          q.onsuccess = () => {
+            var _a2;
+            const all = q.result, m = new Map(all.map((x) => [x.k, x.v]));
+            if ((((_a2 = m.get("clean")) == null ? void 0 : _a2.cut) || "") >= info.cut) return;
+            const old = this.oldKeys(all, info).filter((k) => m.has(k)), w = (k, v) => {
+              this.lastV = Math.max(Date.now() * 8, (this.lastV || 0) + 1);
+              s.put({ k, v, ver: this.lastV });
+            };
+            for (const kid of m.get("cfg").kids) {
+              let e = 0, o = 0;
+              for (const k of old) {
+                const v = m.get(k);
+                if (!v) continue;
+                if (k.startsWith("log:") && k.endsWith(":" + kid.id)) {
+                  for (const f in v) if (/^[dpb]\./.test(f)) e += v[f].pts || 0;
+                } else if (k.startsWith("gift:") && (v.kid === kid.id || v.kid === "all")) e += v.pts;
+                else if (k.startsWith("ok:") && v.kid === kid.id && v.yes) o += v.cost;
+              }
+              const b = m.get("base:" + kid.id) || { pts: 0, earned: 0 };
+              w("base:" + kid.id, { pts: b.pts + e - o, earned: b.earned + e });
+            }
+            old.forEach((k) => s.delete(k));
+            w("clean", info);
+          };
+        });
+        yield this.pull();
+      } catch (e) {
+      }
+    });
+  },
+  saveQ() {
+    LS.set("hs_q_" + this.conf.c.slice(0, 8), this.queue);
+  },
+  flush() {
+    return __async(this, null, function* () {
+      if (this.fl) return this.fl;
+      this.fl = (() => __async(this, null, function* () {
+        while (this.queue.length) {
+          const q = this.queue[0];
+          try {
+            const ver = yield this.rpc("hs_put", { key: q.k, val: q.v, merge: q.merge });
+            const d = this.docs.get(q.k);
+            if (d && !this.queue.slice(1).some((x) => x.k === q.k)) d.ver = q.merge ? 0 : ver;
+          } catch (e) {
+            if (!(e.status >= 400 && e.status < 500 && e.status !== 429)) throw e;
+            toast("لم تُحفظ إضافة: " + (e.message === "bad code" ? "الرمز غير صحيح" : e.message));
+          }
+          this.queue.shift();
+          this.saveQ();
+        }
+      }))();
+      try {
+        yield this.fl;
+      } finally {
+        this.fl = null;
+      }
+    });
+  }
+};
+const CFG = () => S.get("cfg");
+const logOf = (kid, day = dkey()) => S.get("log:".concat(day, ":").concat(kid)) || {};
+const setLog = (kid, patch, day = dkey()) => S.put("log:".concat(day, ":").concat(kid), patch, true);
+const tasksOf = (kid, d = /* @__PURE__ */ new Date()) => {
+  var _a;
+  return (((_a = CFG()) == null ? void 0 : _a.tasks) || []).filter((t) => {
+    var _a2;
+    return t.days.includes(d.getDay()) && (!((_a2 = t.kids) == null ? void 0 : _a2.length) || t.kids.includes(kid));
+  }).sort((a, b) => mins(a.time) - mins(b.time));
+};
+const spent = (g, now = Date.now()) => g ? (g.acc || 0) + (g.on ? now - g.on : 0) : 0;
+const starsOn = (kid, day = dkey()) => {
+  const l = logOf(kid, day);
+  return Object.keys(l).filter((k) => /^[dp]\./.test(k)).length;
+};
+function points(kid) {
+  var _a;
+  let n = ((_a = S.get("base:" + kid)) == null ? void 0 : _a.pts) || 0;
+  for (const k of S.keys("log:")) if (k.endsWith(":" + kid)) {
+    const l = S.get(k);
+    for (const f in l) if (/^[dpb]\./.test(f)) n += l[f].pts || 0;
+  }
+  for (const k of S.keys("gift:")) {
+    const g = S.get(k);
+    if (g.kid === kid || g.kid === "all") n += g.pts;
+  }
+  for (const k of S.keys("ok:")) {
+    const o = S.get(k);
+    if (o.kid === kid && o.yes) n -= o.cost;
+  }
+  return n;
+}
+const kidOf = (id) => {
+  var _a;
+  return (_a = CFG()) == null ? void 0 : _a.kids.find((k) => k.id === id);
+};
+const avatar = (k, s = 48) => {
+  var _a;
+  const p = S.get("photo:" + k.id);
+  return ((_a = p == null ? void 0 : p.d) == null ? void 0 : _a.startsWith("data:image/")) ? '<img class="av" alt="" width="'.concat(s, '" height="').concat(s, '" style="width:').concat(s, "px;height:").concat(s, 'px" src="').concat(esc(p.d), '">') : '<span class="av" style="width:'.concat(s, "px;height:").concat(s, "px;background:").concat(esc(k.color), ";font-size:").concat(s * 0.46, 'px">').concat(esc(k.name[0]), "</span>");
+};
+let AC;
+const ac = () => {
+  AC != null ? AC : AC = new (window.AudioContext || window.webkitAudioContext)();
+  if (AC.state === "suspended") AC.resume();
+  return AC;
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function note(f, t, d = 0.5, g = 0.2, type = "sine") {
+  const a = ac(), o = a.createOscillator(), v = a.createGain(), s = a.currentTime + t;
+  o.type = type;
+  o.frequency.value = f;
+  v.gain.setValueAtTime(0, s);
+  v.gain.linearRampToValueAtTime(g, s + 0.02);
+  v.gain.exponentialRampToValueAtTime(1e-3, s + d);
+  o.connect(v).connect(a.destination);
+  o.start(s);
+  o.stop(s + d);
+}
+function clap(t) {
+  const a = ac(), n = a.sampleRate * 0.09, b = a.createBuffer(1, n, a.sampleRate), x = b.getChannelData(0);
+  for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3;
+  const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  f.type = "bandpass";
+  f.frequency.value = 1300;
+  g.gain.value = 0.5;
+  s.buffer = b;
+  s.connect(f).connect(g).connect(a.destination);
+  s.start(a.currentTime + t);
+}
+const SND = {
+  bell: () => [[784, 0], [1047, 0.22], [1319, 0.44], [1047, 0.75]].forEach(([f, t]) => {
+    note(f, t, 1.1, 0.22);
+    note(f * 2, t, 0.6, 0.05);
+  }),
+  cheer: () => {
+    [523, 659, 784, 1047].forEach((f, i) => note(f, i * 0.1, 0.45, 0.2, "triangle"));
+    for (let i = 0; i < 16; i++) clap(0.35 + i * 0.085 + Math.random() * 0.04);
+  },
+  soft: () => [[659, 0], [523, 0.3]].forEach(([f, t]) => note(f, t, 0.8, 0.16)),
+  night: () => [[523, 0], [440, 0.5], [349, 1]].forEach(([f, t]) => note(f, t, 1.4, 0.16)),
+  pop: () => note(880, 0, 0.15, 0.15, "triangle")
+};
+let player;
+function playData(d) {
+  return new Promise((ok) => {
+    if (!d) return ok(false);
+    const a = player = new Audio(d);
+    a.onended = () => ok(true);
+    a.onerror = () => ok(false);
+    a.play().catch(() => ok(false));
+    setTimeout(() => ok(true), 25e3);
+  });
+}
+let voices = [];
+const loadV = () => {
+  var _a;
+  return voices = ((_a = window.speechSynthesis) == null ? void 0 : _a.getVoices()) || [];
+};
+loadV();
+if (window.speechSynthesis) speechSynthesis.onvoiceschanged = loadV;
+const hasAr = () => voices.some((v) => /^ar/i.test(v.lang));
+function speak(text, lang = "ar") {
+  return new Promise((ok) => {
+    const v = voices.filter((v2) => v2.lang.toLowerCase().startsWith(lang)).sort((a, b) => /SA/.test(b.lang) - /SA/.test(a.lang))[0];
+    if (!window.speechSynthesis || !v) return ok(false);
+    const u = new SpeechSynthesisUtterance(text);
+    u.voice = v;
+    u.lang = v.lang;
+    u.rate = 0.92;
+    u.pitch = 1.05;
+    u.onend = () => ok(true);
+    u.onerror = () => ok(false);
+    speechSynthesis.speak(u);
+    setTimeout(() => ok(true), 15e3);
+  });
+}
+const voiceFor = (kid, what) => {
+  var _a;
+  return (_a = S.get("voice:".concat(kid, ":").concat(what)) || S.get("voice:all:".concat(what))) == null ? void 0 : _a.d;
+};
+const adhanInfo = (s) => S.get("adhan:" + s);
+function adhanData(p) {
+  for (const s of p === "fajr" ? ["fajr", "day"] : ["day"]) {
+    const i = adhanInfo(s);
+    if (!i) continue;
+    let d = "";
+    for (let n = 0; n < i.n; n++) {
+      const c = S.get("adhan:".concat(s, ":").concat(i.id, ":").concat(n));
+      if (!c) {
+        d = "";
+        break;
+      }
+      d += c.d;
+    }
+    if (d) return "data:" + i.type + ";base64," + d;
+  }
+  return null;
+}
+let azan = null;
+const stopAdhan = () => azan == null ? void 0 : azan();
+function playAdhan(p) {
+  const d = adhanData(p);
+  if (!d) return Promise.resolve(false);
+  stopAdhan();
+  return new Promise((ok) => {
+    var _a, _b;
+    const b = atob(d.split(",")[1]), u8 = Uint8Array.from(b, (c) => c.charCodeAt(0)), url = URL.createObjectURL(new Blob([u8], { type: d.slice(5, d.indexOf(";")) })), a = new Audio(url);
+    let done = 0;
+    const end = (v) => {
+      if (done) return;
+      done = 1;
+      clearTimeout(tm);
+      a.pause();
+      URL.revokeObjectURL(url);
+      azan = null;
+      ok(v);
+    }, tm = setTimeout(() => end(true), 6e5);
+    azan = () => end(true);
+    a.volume = Math.min(1, +((_b = (_a = CFG()) == null ? void 0 : _a.avol) != null ? _b : 100) / 100);
+    a.onended = () => end(true);
+    a.onerror = () => end(false);
+    a.play().catch(() => end(false));
+  });
+}
+function push(kid, title, message) {
+  return __async(this, null, function* () {
+    if (!(kid == null ? void 0 : kid.ntfy)) return false;
+    try {
+      const r = yield fetch("https://ntfy.sh/", { method: "POST", body: JSON.stringify({ topic: kid.ntfy, title, message, priority: 4, tags: ["star2"] }) });
+      return r.ok;
+    } catch (e) {
+      return false;
+    }
+  });
+}
+let toastT;
+function toast(msg, act, fn) {
+  let t = $("#toast");
+  if (!t) {
+    t = document.createElement("div");
+    t.id = "toast";
+    t.setAttribute("role", "status");
+    document.body.append(t);
+  }
+  t.textContent = msg;
+  if (act) {
+    const b = document.createElement("button");
+    b.textContent = act;
+    b.onclick = () => {
+      t.className = "";
+      fn();
+    };
+    t.append(b);
+  }
+  t.className = "on";
+  clearTimeout(toastT);
+  toastT = setTimeout(() => t.className = "", act ? 7e3 : 3200);
+}
+function modal(html) {
+  const d = document.createElement("dialog");
+  d.innerHTML = html;
+  document.body.append(d);
+  d.addEventListener("close", () => d.remove());
+  d.addEventListener("click", (e) => {
+    if (e.target.closest("[data-x]")) d.close();
+  });
+  d.showModal();
+  return d;
+}
+const IC = {
+  bed: '<path d="M4 14v26M44 28v12" stroke="#8a5a34" stroke-width="4" stroke-linecap="round"/><rect x="5" y="26" width="39" height="10" rx="3" fill="#e2445c"/><rect x="8" y="18" width="13" height="9" rx="4" fill="#fff" stroke="#d9d2ea" stroke-width="1.5"/><path d="M20 27c4-7 20-7 23 0z" fill="#ff8fa0"/>',
+  tooth: '<path d="M24 12c-4-4-14-3-14 7 0 8 4 10 5 18 1 5 5 5 6-1 1-5 5-5 6 0 1 6 5 6 6 1 1-8 5-10 5-18 0-10-10-11-14-7z" fill="#fff" stroke="#8fc7e8" stroke-width="2.5"/><path d="M16 17c1-2 3-3 5-2" stroke="#8fc7e8" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M39 6l1.500 3.500L44 11l-3.500 1.500L39 16l-1.500-3.500L34 11l3.500-1.500z" fill="#ffc531"/>',
+  plate: '<circle cx="24" cy="25" r="18" fill="#fff" stroke="#8fc7e8" stroke-width="2.500"/><circle cx="24" cy="25" r="12" fill="#e9f5fc"/><path d="M17 26c0-6 5-8 7-5 2-3 7-1 7 5s-4 9-7 7c-3 2-7-1-7-7z" fill="#e2445c"/><path d="M24 20c0-3 2-5 5-5-1 3-2 5-5 5z" fill="#2f8f5b"/>',
+  phone: '<rect x="13" y="4" width="22" height="40" rx="5" fill="#2a2352"/><rect x="16" y="9" width="16" height="28" rx="2" fill="#8fd3f4"/><path d="M24 17l2 4 4 .6-3 3 .7 4.200L24 27l-3.700 1.800.7-4.200-3-3 4-.6z" fill="#ffc531"/><circle cx="24" cy="40.500" r="1.600" fill="#fff"/>',
+  tv: '<path d="M17 5l7 7 7-7" stroke="#8a5a34" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="4" y="12" width="40" height="27" rx="6" fill="#e58a00"/><rect x="9" y="16" width="26" height="19" rx="4" fill="#cdeffd"/><path d="M9 31c6-8 9-3 13-6s8-4 13 2v4a4 4 0 01-4 4H13a4 4 0 01-4-4z" fill="#2f8f5b"/><circle cx="39.500" cy="20" r="2" fill="#fff"/><circle cx="39.500" cy="27" r="2" fill="#fff"/><path d="M12 39l-2 4M36 39l2 4" stroke="#8a5a34" stroke-width="3" stroke-linecap="round"/>',
+  pencil: '<rect x="6" y="8" width="28" height="34" rx="4" fill="#fff" stroke="#8fc7e8" stroke-width="2.500"/><path d="M12 17h16M12 24h16M12 31h9" stroke="#b9d9ec" stroke-width="2.500" stroke-linecap="round"/><path d="M22 36l2-7L38 13l5 5-14 16z" fill="#ffc531"/><path d="M38 13l3-3 5 5-3 3z" fill="#e2445c"/><path d="M22 36l2-7 5 5z" fill="#2a2352"/>',
+  ball: '<circle cx="24" cy="24" r="19" fill="#fff"/><path d="M24 5a19 19 0 0116.500 9.500L24 24z" fill="#e2445c"/><path d="M40.500 33.500A19 19 0 0124 43V24z" fill="#2b7fc4"/><path d="M7.500 33.500a19 19 0 010-19L24 24z" fill="#ffc531"/><circle cx="24" cy="24" r="4.500" fill="#fff"/><circle cx="24" cy="24" r="19" fill="none" stroke="#2a235233" stroke-width="2"/>',
+  palette: '<path d="M24 6C13 6 4 14 4 25s9 18 17 18c5 0 4-4 3-6-2-4 1-7 5-7h6c5 0 9-3 9-9C44 12 35 6 24 6z" fill="#e9b478"/><circle cx="14" cy="22" r="3.800" fill="#e2445c"/><circle cx="21" cy="14" r="3.800" fill="#ffc531"/><circle cx="31" cy="14" r="3.800" fill="#2f8f5b"/><circle cx="37" cy="22" r="3.800" fill="#2b7fc4"/><circle cx="14" cy="32" r="3.800" fill="#8a4fb0"/>',
+  book: '<path d="M24 13C19 8 11 8 4 10v28c7-2 15-2 20 3z" fill="#2b7fc4"/><path d="M24 13c5-5 13-5 20-3v28c-7-2-15-2-20 3z" fill="#e2445c"/><path d="M24 15c-4-4-10-4-16-3v23c6-1 12-1 16 3zM24 15c4-4 10-4 16-3v23c-6-1-12-1-16 3z" fill="#fff"/><path d="M12 18c3-.5 6 0 8 1M12 24c3-.5 6 0 8 1M36 18c-3-.5-6 0-8 1M36 24c-3-.5-6 0-8 1" stroke="#b9d9ec" stroke-width="2.200" fill="none" stroke-linecap="round"/>',
+  bag: '<path d="M17 12c0-9 14-9 14 0" stroke="#17645f" stroke-width="3.500" fill="none"/><rect x="8" y="11" width="32" height="32" rx="9" fill="#0f8b8d"/><rect x="13" y="26" width="22" height="13" rx="4" fill="#ffc531"/><path d="M13 31h22" stroke="#c98d00" stroke-width="2"/><rect x="17" y="17" width="14" height="4" rx="2" fill="#0a6365"/>',
+  moon: '<path d="M33 37A19 19 0 1127 6a15 15 0 006 31z" fill="#ffc531"/><path d="M38 9l1.500 3.500L43 14l-3.500 1.500L38 19l-1.500-3.500L33 14l3.500-1.500zM40 25l1 2.500 2.500 1-2.500 1-1 2.500-1-2.500-2.500-1 2.500-1z" fill="#8a4fb0"/><path d="M15 23c1 2 3 2 4 0M14 31c2 2 5 2 7 0" stroke="#a87400" stroke-width="2" fill="none" stroke-linecap="round"/>',
+  pray: '<path d="M11 22C11 12 24 10 24 4c0 6 13 8 13 18v21H11z" fill="#2f8f5b"/><path d="M17 26c0-6 7-7 7-11 0 4 7 5 7 11v17H17z" fill="#ffe7a3"/><path d="M24 4v-2" stroke="#ffc531" stroke-width="3" stroke-linecap="round"/><rect x="3" y="14" width="6" height="29" rx="2" fill="#2f8f5b"/><rect x="39" y="14" width="6" height="29" rx="2" fill="#2f8f5b"/><path d="M3 14l3-8 3 8zM39 14l3-8 3 8z" fill="#ffc531"/>',
+  star: '<path d="M24 4l6 13 14 1.500-10.500 9.500L36.500 42 24 35 11.500 42l3-14L4 18.500 18 17z" fill="#ffc531" stroke="#e58a00" stroke-width="2" stroke-linejoin="round"/>',
+  gift: '<rect x="7" y="21" width="34" height="22" rx="4" fill="#e2445c"/><rect x="4" y="14" width="40" height="9" rx="3" fill="#ff7387"/><rect x="20" y="14" width="8" height="29" fill="#ffc531"/><path d="M24 14C14 14 13 4 19 5c4 .5 5 9 5 9zM24 14c10 0 11-10 5-9-4 .5-5 9-5 9z" fill="#ffc531"/>',
+  heart: '<path d="M24 42C8 31 4 23 6 15 9 6 20 6 24 14c4-8 15-8 18 1 2 8-2 16-18 27z" fill="#e2445c"/><path d="M12 18c0-4 3-6 6-6" stroke="#ff9fae" stroke-width="3" fill="none" stroke-linecap="round"/>',
+  drop: '<path d="M24 4c8 12 13 18 13 25a13 13 0 01-26 0C11 22 16 16 24 4z" fill="#3fa9e0"/><path d="M17 29a7 7 0 006 7" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>',
+  home: '<path d="M5 23L24 6l19 17" stroke="#e2445c" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 22v20h28V22L24 10z" fill="#ffe2b0"/><rect x="20" y="29" width="9" height="13" rx="2" fill="#8a5a34"/>',
+  mic: '<rect x="17" y="4" width="14" height="24" rx="7" fill="#e2445c"/><path d="M10 22a14 14 0 0028 0M24 36v7M16 43h16" stroke="#2a2352" stroke-width="3.500" fill="none" stroke-linecap="round"/>'
+};
+const ICN = { bed: "سرير", tooth: "أسنان", plate: "طعام", drop: "ماء", pencil: "دراسة", book: "كتاب", palette: "ألوان", ball: "كرة", phone: "جوال", tv: "تلفاز", bag: "حقيبة", home: "بيت", heart: "قلب", moon: "نوم", star: "نجمة", gift: "هدية" };
+const ico = (n, s = 44) => '<svg viewBox="0 0 48 48" width="'.concat(s, '" height="').concat(s, '" style="flex:none" aria-hidden="true">').concat(IC[n] || IC.star, "</svg>");
 </script>
-<script>{
-let tab='today',vk='all',conf=LS.get('hs_conf_p',null);
-const save=(p)=>S.put('cfg',{...CFG(),...p}),kn=id=>id==='all'?'الجميع':kidOf(id)?.name||'';
-const TABS=[['today','اليوم'],['voice','صوتي'],['routine','الروتين'],['msg','رسالة الآن'],['gifts','الهدايا'],['week','الأسبوع'],['set','الإعدادات']];
-const his=(k,m,f)=>k.g==='f'?f:m;
-const reqs=()=>S.keys('req:').map(k=>({id:k.slice(4),...S.get(k)})).filter(r=>!S.get('ok:'+r.id)&&kidOf(r.kid));
-
-/* تسجيل الصوت: يحفظ بصيغة تعمل على كل الأجهزة */
-async function toWav(blob){const buf=await ac().decodeAudioData(await blob.arrayBuffer()),R=16000,dur=Math.min(buf.duration,20),o=new OfflineAudioContext(1,Math.max(1,Math.ceil(dur*R)),R),s=o.createBufferSource();s.buffer=buf;s.connect(o.destination);s.start();const x=(await o.startRendering()).getChannelData(0);
-  let pk=.01;for(const v of x)pk=Math.max(pk,Math.abs(v));const g=Math.min(6,.92/pk),dv=new DataView(new ArrayBuffer(44+x.length*2)),w=(p,t)=>[...t].forEach((c,i)=>dv.setUint8(p+i,c.charCodeAt(0)));
-  w(0,'RIFF');dv.setUint32(4,36+x.length*2,true);w(8,'WAVEfmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,R,true);dv.setUint32(28,R*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);w(36,'data');dv.setUint32(40,x.length*2,true);
-  for(let i=0;i<x.length;i++)dv.setInt16(44+i*2,Math.max(-1,Math.min(1,x[i]*g))*32767,true);
-  return new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(new Blob([dv],{type:'audio/wav'}))})}
-function record(title,hint,cb){const d=modal(`<div class="rec"><h2>${esc(title)}</h2><p class="mute">${esc(hint)}</p><div class="dot" id="rd">${ico('mic',54)}</div><div id="rb" class="row" style="justify-content:center"><button class="pri" id="r1">ابدئي التسجيل</button><button data-x>إلغاء</button></div></div>`);let mr,st,iv;
-  const stop=()=>{clearInterval(iv);if(mr?.state==='recording')mr.stop();st?.getTracks().forEach(t=>t.stop())};d.addEventListener('close',stop);
-  const go=async()=>{try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){toast('اسمحي للمتصفح باستخدام الميكروفون ثم أعيدي المحاولة');return}
-    if(!d.open){st.getTracks().forEach(t=>t.stop());return}const ch=[];mr=new MediaRecorder(st);mr.ondataavailable=e=>ch.push(e.data);let sec=0;
-    mr.onstop=async()=>{if(!d.open)return;$('#rd',d).className='dot';try{const w=await toWav(new Blob(ch,{type:mr.mimeType}));$('#rd',d).innerHTML=ico('mic',54);$('#rb',d).innerHTML='<button id="r3">اسمعيه</button><button class="ok" id="r4">احفظيه</button><button id="r5">أعيدي التسجيل</button>';$('#r3',d).onclick=()=>playData(w);$('#r4',d).onclick=()=>{d.close();cb(w)};$('#r5',d).onclick=go}catch{toast('لم يُسجَّل صوت، حاولي مرة أخرى')}};
-    mr.start();$('#rd',d).className='dot on';$('#rd',d).textContent='0';$('#rb',d).innerHTML='<button class="pri" id="r2">إيقاف</button>';$('#r2',d).onclick=stop;clearInterval(iv);iv=setInterval(()=>{$('#rd',d).textContent=++sec;if(sec>=20)stop()},1000)};
-  $('#r1',d).onclick=go}
-const shrink=(file,sz)=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas'),m=Math.min(i.width,i.height);c.width=c.height=sz;c.getContext('2d').drawImage(i,(i.width-m)/2,(i.height-m)/2,m,m,0,0,sz,sz);URL.revokeObjectURL(i.src);ok(c.toDataURL('image/jpeg',.85))};i.onerror=no;i.src=URL.createObjectURL(file)});
-
-const V={
-today(){const T=prayTimes(new Date(),CFG()),m=nowM(),rq=reqs();
-  return`${!conf?`<div class="box"><b>وضع التجربة على هذا الجهاز.</b> افتحي موقع الأطفال على هذا اللاب نفسه وبالمتصفح نفسه. لربط أجهزة أخرى فعّلي الربط من الإعدادات.</div>`:''}
-  ${rq.map(r=>`<div class="box row">${ico('gift',44)}<div class="grow"><b>${esc(kn(r.kid))}</b> ${his(kidOf(r.kid),'يطلب','تطلب')}: ${esc(r.title)} <span class="mute">(${+r.cost} نقطة، ${his(kidOf(r.kid),'رصيده','رصيدها')} ${points(r.kid)})</span></div><button class="ok" data-a="ans" data-v="${esc(r.id)}" data-y="1">موافقة</button><button data-a="ans" data-v="${esc(r.id)}">ليس الآن</button></div>`).join('')}
-  <div class="kids">${CFG().kids.map(k=>{const l=logOf(k.id),ts=tasksOf(k.id),dn=ts.filter(t=>l['d.'+t.id]),hugs=S.keys('hug:').map(x=>S.get(x)).filter(h=>h.kid===k.id&&dkey(new Date(h.t))===dkey()).length,rd=Object.keys(l).filter(x=>x.startsWith('r.')).map(x=>l[x]);
-   return`<article class="kid"><div class="row">${avatar(k,64)}<div class="grow"><h2>${esc(k.name)}</h2><span class="mute">${starsOn(k.id)} نجمة اليوم، ورصيد ${points(k.id)} نقطة</span></div>${hugs?`<span class="row" style="gap:4px">${ico('heart',34)}<b>${hugs}</b></span>`:''}</div>
-   <div class="sec"><h3>الصلوات</h3><div class="pl" style="margin-top:8px">${PR.map(([p,n])=>{const e=l['p.'+p],s=prayState(p,T,e),miss=!e&&m>=T[p];return`<div class="${s?s.c:miss?'m':''}"><b>${n}</b>أذان <span style="white-space:nowrap">${clock(T[p])}</span><br>${e?`صلّى <span style="white-space:nowrap">${tsClock(e.t)}${e.self?'*':''}</span>`.replace('صلّى',his(k,'صلّى','صلّت')):miss?'لم تُسجَّل':'لاحقًا'}</div>`}).join('')}</div>
-   ${PR.filter(([p])=>l['p.'+p]).map(([p,n])=>{const s=prayState(p,T,l['p.'+p]);return`<p class="mute">${n}: ${s.s}، ${span(s.late)}${l['p.'+p].self?` (كتب الوقت بنفسه، وسُجّلت ${tsClock(l['p.'+p].at)})`.replace('كتب الوقت بنفسه',his(k,'كتب الوقت بنفسه','كتبت الوقت بنفسها')):''} <button class="ghost" style="min-height:32px;padding:0 6px;font-size:14px" data-a="untick" data-k="${esc(k.id)}" data-v="p.${p}">إلغاء</button></p>`}).join('')}</div>
-   <div class="sec"><h3>الشاشة</h3>${ts.filter(t=>t.kind==='phone'||t.kind==='tv').map(t=>{const g=l['g.'+t.id],d9=l['d.'+t.id],u=Math.floor(Math.min(spent(g,d9?.t||Date.now()),d9?864e5:t.dur*6e4)/6e4);return`<p class="row">${ico(t.icon,28)}<span class="grow">${t.kind==='tv'?'التلفاز':'الجوال'}: ${u} من ${t.dur} دقيقة</span><span class="mute">${l['d.'+t.id]?'أُغلق '+tsClock(l['d.'+t.id].t):g?(u>=t.dur?'انتهى الوقت ولم يُؤكَّد الإغلاق':g.on?'يعمل الآن':'متوقف'):'لم يبدأ'}</span></p>`}).join('')||'<p class="mute">لا يوجد اليوم</p>'}</div>
-   <div class="sec"><h3>المهام: ${dn.length} من ${ts.length}</h3><details><summary>التفاصيل</summary>${ts.map(t=>{const e=l['d.'+t.id];return`<div class="li">${ico(t.icon,32)}<span class="grow">${esc(t.title)}<br><span class="mute">${clock(mins(t.time))}${e?'، تم '+tsClock(e.t):''}</span></span>${e?`<button data-a="untick" data-k="${esc(k.id)}" data-v="d.${esc(t.id)}">إلغاء</button>`:mins(t.time)<=m?`<button class="ok" data-a="tick" data-k="${esc(k.id)}" data-v="${esc(t.id)}">تم</button>`:''}</div>`}).join('')}</details></div>
-   <div class="sec"><h3>القراءة</h3>${rd.map(r=>`<p>${esc(r.title)}: من صفحة ${+r.from||0} إلى ${+r.to||0}${r.fin?'، وأنهى الكتاب'.replace('أنهى',his(k,'أنهى','أنهت')):''}</p>`).join('')||'<p class="mute">لم تُسجَّل قراءة اليوم</p>'}</div>
-   <div class="sec row"><button data-a="tomsg" data-k="${esc(k.id)}">أرسلي رسالة</button><button data-a="rest" data-k="${esc(k.id)}">${l.rest?'إلغاء يوم الراحة':'يوم راحة بلا تنبيهات'}</button></div></article>`}).join('')}</div>
-  ${(d=>d.length?`<section><h2>رسوماتهم</h2><div class="pics" style="margin-top:10px">${d.map(x=>{const v=S.get(x);return`<figure style="margin:0">${v.d?.startsWith('data:image/')?`<img alt="رسمة ${esc(kn(v.kid))}" src="${esc(v.d)}">`:''}<figcaption class="row" style="justify-content:space-between">${esc(kn(v.kid))} ${new Date(v.t).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{day:'numeric',month:'long'})}<button class="ghost" style="padding:0;min-height:32px;font-size:14px" data-a="delpic" data-v="${esc(x)}">حذف</button></figcaption></figure>`}).join('')}</div></section>`:'')(S.keys('draw:').sort((a,b)=>S.get(b).t-S.get(a).t).slice(0,12))}`},
-voice(){const w=[['cheer','كلمة تشجيع بعد كل إنجاز','star','مثل: ما شاء الله عليك، ماما فخورة فيك'],...PR.map(([p,n])=>['pray.'+p,'صلاة '+n,'pray',`مثل: يلا حبيبي، حان وقت صلاة ${n}`]),...[...CFG().tasks].sort((a,b)=>mins(a.time)-mins(b.time)).flatMap(t=>[[t.id,t.title,t.icon,'مثل: حان وقت '+t.title],...(t.dur?[[t.id+'.end','انتهاء: '+t.title,t.icon,'مثل: خلص الوقت حبيبي، ننتقل للي بعده']]:[])])];
-  return`<h2>سجّلي التنبيهات بصوتك</h2><p class="mute">التسجيل الخاص بطفل يُستخدم له، وإن لم يوجد فتسجيل «الجميع». وما لم تسجّليه ينطقه الجهاز بصوت آلي.</p><div class="row" style="margin:12px 0">${['all',...CFG().kids.map(k=>k.id)].map(id=>`<button class="${vk===id?'sun':''}" data-a="vk" data-v="${esc(id)}">${id==='all'?'للجميع':'لـ '+esc(kn(id))}</button>`).join('')}</div>
-  ${w.map(([id,t,i,h])=>{const has=S.get(`voice:${vk}:${id}`);return`<div class="li">${ico(i,38)}<div class="grow"><h3>${esc(t)}</h3><span class="mute">${has?'مسجّل بصوتك':vk!=='all'&&S.get('voice:all:'+id)?'يستخدم تسجيل الجميع':'لم يُسجَّل بعد'}</span></div>${has?`<button data-a="play" data-v="voice:${esc(vk)}:${esc(id)}">اسمعي</button><button data-a="delv" data-v="voice:${esc(vk)}:${esc(id)}">حذف</button>`:''}<button class="${has?'':'pri'}" data-a="rec" data-v="${esc(id)}" data-t="${esc(t)}" data-h="${esc(h)}">${has?'إعادة':'سجّلي'}</button></div>`}).join('')}`},
-routine(){return`<div class="row"><h2 class="grow">الروتين اليومي</h2><button class="pri" data-a="edit" data-v="">مهمة جديدة</button></div><p class="mute">روتين مقترح لعمر المدرسة: نوم 9 ساعات ونصف، وشاشات تنتهي قبل النوم بساعتين، وساعة حركة. عدّليه كما يناسبكم.</p>
-  ${[...CFG().tasks].sort((a,b)=>mins(a.time)-mins(b.time)).map(t=>`<div class="li">${ico(t.icon,42)}<div class="grow"><h3>${esc(t.title)}</h3><span class="mute">${clock(mins(t.time))}${t.dur?`، ${t.dur} دقيقة`:''}، ${t.days.length===7?'كل يوم':t.days.map(d=>DAYS[d]).join(' و')}${t.kids.length?'، '+t.kids.map(x=>esc(kn(x))).join(' و'):''}، ${t.pts} نقطة</span></div><button data-a="edit" data-v="${esc(t.id)}">تعديل</button></div>`).join('')}`},
-msg(){return`<h2>رسالة تظهر الآن</h2><p class="mute">تتكرر على جهاز الطفل حتى يضغط «سمعتك»</p><form data-f="msg" class="fm" style="max-width:620px;margin-top:12px"><label>لمن؟<select id="mk"><option value="all">الجميع</option>${CFG().kids.map(k=>`<option value="${esc(k.id)}" ${vk===k.id?'selected':''}>${esc(k.name)}</option>`).join('')}</select></label><label>الرسالة<textarea id="mt" rows="3" maxlength="300" placeholder="يلا يا حلوين، العشاء جاهز"></textarea></label><div class="g2"><label>هدية نقاط معها (اختياري)<input id="mp" type="number" inputmode="numeric" min="0" max="100" placeholder="0"></label></div><div class="row"><button type="button" data-a="recmsg" id="rm">${ico('mic',26)} ${msgV?'تم التسجيل، إعادة؟':'أضيفي صوتك'}</button><button class="pri grow">أرسلي</button></div></form>
-  <section><h3>واتساب</h3><p class="mute">يفتح المحادثة والرسالة جاهزة، وأنتِ تضغطين إرسال.</p><div class="row" style="margin-top:8px">${CFG().kids.map(k=>{const n=(S.get('p:tel')||{})[k.id];return n?`<button class="ok" data-a="wa" data-k="${esc(k.id)}">واتساب ${esc(k.name)}</button>`:''}).join('')||'<span class="mute">أضيفي أرقامهم من الإعدادات أولًا.</span>'}</div></section>
-  <section><h3>رسائل اليوم</h3>${S.keys('msg:').map(x=>[x,S.get(x)]).filter(([,g])=>g.day===dkey()).sort((a,b)=>b[1].at-a[1].at).map(([x,g])=>{const w=(g.kid==='all'?CFG().kids:[kidOf(g.kid)]).filter(Boolean);return`<div class="li"><span class="grow">${esc(g.text||'رسالة صوتية')}<br><span class="mute">${tsClock(g.at)}، ${w.map(k=>esc(k.name)+(S.get(`seen:${x.slice(4)}:${k.id}`)?' ✓':' …')).join('، ')}</span></span></div>`}).join('')||'<p class="mute">لا توجد رسائل بعد.</p>'}</section>`},
-gifts(){return`<div class="row"><h2 class="grow">الهدايا والنقاط</h2><button class="pri" data-a="gift" data-v="">هدية جديدة</button></div><div class="row" style="margin:14px 0">${CFG().kids.map(k=>`<div class="box grow" style="margin:0"><span class="big">${points(k.id)}</span><br>رصيد ${esc(k.name)}</div>`).join('')}</div>${CFG().rewards.map(r=>`<div class="li">${ico('gift',40)}<div class="grow"><h3>${esc(r.title)}</h3><span class="mute">${r.cost} نقطة</span></div><button data-a="gift" data-v="${esc(r.id)}">تعديل</button></div>`).join('')}`},
-week(){const ds=[...Array(7)].map((_,i)=>{const d=new Date();d.setHours(12);d.setDate(d.getDate()-6+i);return d});
-  return`<h2>آخر سبعة أيام</h2>${CFG().kids.map(k=>{const row=(t,f,c)=>`<tr><th>${t}</th>${ds.map(d=>{const v=f(logOf(k.id,dkey(d)),d);return`<td style="${c(v,d)?'background:#d3f0dc':''}">${v}</td>`}).join('')}</tr>`;
-  return`<section><div class="row">${avatar(k,44)}<h3>${esc(k.name)}</h3></div><div class="wk"><table><tr><th></th>${ds.map(d=>`<th>${DAYS[d.getDay()]}</th>`).join('')}</tr>
-  ${row('الصلوات من 5',l=>PR.filter(p=>l['p.'+p[0]]).length,v=>v===5)}${row('في أول الوقت',(l,d)=>{const T=prayTimes(d,CFG());return PR.filter(([p])=>prayState(p,T,l['p.'+p])?.c==='a').length},v=>v>=4)}
-  ${row('المهام المنجزة',l=>Object.keys(l).filter(x=>x.startsWith('d.')).length,(v,d)=>v>=tasksOf(k.id,d).length*.8)}${row('دقائق الشاشة',l=>Math.round(CFG().tasks.filter(t=>t.kind==='phone'||t.kind==='tv').reduce((n,t)=>n+Math.min(spent(l['g.'+t.id],l['d.'+t.id]?.t||(l['g.'+t.id]?.on||0)+t.dur*6e4),t.dur*18e4),0)/6e4),v=>v>0&&v<=125)}
-  ${row('صفحات القراءة',l=>Object.keys(l).filter(x=>x.startsWith('r.')).reduce((n,x)=>n+Math.max(0,l[x].to-l[x].from),0),v=>v>0)}</table></div></section>`}).join('')}`},
-set(){const c=CFG(),tel=S.get('p:tel')||{};
-  return`<h2>الإعدادات</h2><section><h3>الأطفال</h3>${c.kids.map(k=>`<div class="kid fm" style="margin-top:12px" data-kid="${esc(k.id)}"><div class="row">${avatar(k,60)}<label class="grow">الاسم<input data-kf="name" id="n-${esc(k.id)}" value="${esc(k.name)}" maxlength="30"></label></div><div class="g2"><label>المخاطبة<select data-kf="g" id="g-${esc(k.id)}"><option value="f" ${k.g==='f'?'selected':''}>بنت</option><option value="m" ${k.g!=='f'?'selected':''}>ولد</option></select></label><label>صورة شخصية (اختياري)<input type="file" accept="image/*" data-kf="photo" id="p-${esc(k.id)}"></label><label>رقم واتساب مع رمز الدولة<input data-kf="tel" id="t-${esc(k.id)}" inputmode="tel" dir="ltr" placeholder="9665XXXXXXXX" value="${esc(tel[k.id]||'')}"></label></div>
-   <div>${k.ntfy?`<p>تنبيهات الجوال مفعّلة. ثبّتي تطبيق <b>ntfy</b> على ${his(k,'جواله','جوالها')}، واضغطي + ثم أدخلي هذه القناة:</p><p><code>${esc(k.ntfy)}</code></p><div class="row"><button data-a="copy" data-v="${esc(k.ntfy)}">نسخ القناة</button><button data-a="test" data-k="${esc(k.id)}">إرسال تجربة</button><button data-a="ntfy" data-k="${esc(k.id)}">إيقاف</button></div>`:`<button data-a="ntfy" data-k="${esc(k.id)}">فعّلي تنبيهات ${his(k,'جواله','جوالها')}</button>`} <button class="ghost" data-a="delkid" data-k="${esc(k.id)}">حذف ${esc(k.name)}</button></div></div>`).join('')}<button style="margin-top:12px" data-a="addkid">إضافة طفل</button></section>
-  <section><h3>التنبيه والوقت</h3><div class="g2" style="margin-top:8px"><label>ينادونك<input data-cf="me" id="c-me" value="${esc(c.me)}" maxlength="20"></label><label>المدينة<select data-cf="city" id="c-city">${Object.keys(CITY).map(x=>`<option ${x===c.city?'selected':''}>${x}</option>`).join('')}</select></label><label>يتكرر التنبيه كل<select data-cf="rep" id="c-rep">${[1,2,3,5,10].map(x=>`<option value="${x}" ${+c.rep===x?'selected':''}>${x===1?'دقيقة':x===2?'دقيقتين':x+' دقائق'}</option>`).join('')}</select></label><label>ويستمر حتى ✓ أو مرور<select data-cf="win" id="c-win">${[30,60,90,120].map(x=>`<option value="${x}" ${+c.win===x?'selected':''}>${x} دقيقة</option>`).join('')}</select></label><label>لغة الصوت الآلي<select data-cf="lang" id="c-lang"><option value="ar" ${c.lang==='ar'?'selected':''}>عربي</option><option value="both" ${c.lang==='both'?'selected':''}>عربي ثم إنجليزي</option><option value="en" ${c.lang==='en'?'selected':''}>إنجليزي</option></select></label></div>
-   <h3 style="margin-top:16px">تعديل الأذان بالدقائق</h3><p class="mute">إذا اختلف عن مسجدكم. وأزيلي العلامة لإسكات تنبيه صلاة بعينها.</p><div class="g2" style="margin-top:8px">${PR.map(([p,n])=>`<div><label>${n}، ${clock(prayTimes(new Date(),c)[p])}<input type="number" min="-30" max="30" data-of="${p}" id="o-${p}" value="${+c.off?.[p]||0}"></label><label class="row" style="gap:6px;margin-top:4px"><input type="checkbox" data-mu="${p}" id="u-${p}" ${c.mute?.[p]?'':'checked'}> تنبيه</label></div>`).join('')}</div></section>
-  <section id="az"><h3>صوت الأذان</h3><p class="mute">يُشغَّل الأذان كاملًا مرة واحدة عند دخول الوقت، وبعده يبدأ تنبيه الأطفال بأسمائهم. ارفعي تسجيل المؤذن الذي تحبونه.</p>
-   ${[['day','أذان الظهر والعصر والمغرب والعشاء'],['fajr','أذان الفجر (وفيه: الصلاة خير من النوم)']].map(([s,n])=>{const i=adhanInfo(s);return`<div class="li" style="flex-wrap:wrap">${ico(s==='fajr'?'moon':'pray',42)}<div class="grow" style="flex-basis:200px"><h3>${n}</h3><span class="mute">${i?esc(i.name):s==='fajr'&&adhanInfo('day')?'لم يُرفع، وسيُستخدم أذان بقية الصلوات':'لم يُرفع بعد'}</span></div>${i?`<button data-a="azplay" data-v="${s}">اسمعي</button><button data-a="azstop">إيقاف</button><button data-a="azdel" data-v="${s}">حذف</button>`:''}<label class="btn ${i?'':'pri'}" style="${i?'color:var(--ink)':'color:#fff'};cursor:pointer;font-size:17px">${i?'تغيير':'اختاري الملف'}<input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" data-az="${s}" id="az-${s}" style="position:absolute;width:1px;height:1px;min-height:0;padding:0;opacity:0"></label></div>`}).join('')}
-   <div class="g2" style="margin-top:12px"><label>يُشغَّل على<select data-cf="adev" id="c-adev"><option value="home" ${c.adev!=='every'?'selected':''}>جهاز البيت فقط</option><option value="every" ${c.adev==='every'?'selected':''}>كل أجهزة الأطفال</option></select></label><label>مستوى صوت الأذان<select data-cf="avol" id="c-avol">${[100,75,50,25].map(v=>`<option value="${v}" ${+(c.avol??100)===v?'selected':''}>${v}%</option>`).join('')}</select></label></div>
-   <div class="dys" style="margin-top:12px">${PR.map(([p,n])=>`<label><input type="checkbox" data-na="${p}" id="na-${p}" ${c.noaz?.[p]?'':'checked'}>${n}</label>`).join('')}</div></section>
-  <section><h3>حذف السجلات القديمة</h3><p class="mute">يُحذف: علامات المهام والصلوات، ودقائق الشاشة، وسجل القراءة، والرسائل، والأحضان، وطلبات الهدايا. يبقى: الأسماء والروتين وتسجيلات صوتك والأذان ومكتبة الكتب ورصيد النقاط. الحذف نهائي.</p>
-   ${S.noClean?'<div class="box bad" style="margin-top:10px">لتفعيل الحذف، شغّلي ملف setup.sql الجديد مرة واحدة في Supabase. رموزك وبياناتك لن تتغير.</div>':''}<div class="g2" style="margin-top:8px"><label>احذفي ما مضى عليه أكثر من<select data-cf="keep" id="c-keep">${[[30,'شهر (30 يومًا)'],[90,'ثلاثة أشهر'],[0,'لا تحذفي شيئًا']].map(([v,x])=>`<option value="${v}" ${+(c.keep??30)===v?'selected':''}>${x}</option>`).join('')}</select></label></div><label class="row" style="margin-top:10px;color:var(--ink)"><input type="checkbox" id="c-kd" data-kd="1" ${c.keepDraw===false?'':'checked'}> احتفظي برسومات الأطفال ولا تحذفيها</label></section>
-  <section><h3>ربط أجهزة الأطفال</h3>${conf?`<p>${S.online?'متصل بنجاح.':'غير متصل الآن: '+esc(S.err?.message==='bad code'?'رمز الأم غير صحيح':S.err?.message||'')}</p>${S.kidsCode?`<p class="mute">افتحي هذا الرابط مرة واحدة على كل جهاز للأطفال. هو مفتاح بيتكم، فلا تنشريه.</p><p><code id="kl">${esc(kidLink())}</code></p>`:''}<div class="row"><button class="pri" data-a="copy" data-v="${esc(kidLink())}">نسخ رابط الأطفال</button><button data-a="unlink">فصل الربط من هذا الجهاز</button></div>`:`<p class="mute">رابط مشروعك ومفتاحه جاهزان. شغّلي ملف setup.sql في Supabase، ثم اكتبي هنا رمز الأم الذي يظهر لك.</p>`}
-   <form data-f="conf" class="fm" style="max-width:620px;margin-top:10px;${conf?'display:none':''}"><label>رابط المشروع (Project URL)<input id="cu" dir="ltr" required value="https://ijuizrizdgdyjgspccsj.supabase.co"></label><label>المفتاح العام (anon أو publishable)<input id="ck" dir="ltr" required autocomplete="off" value="sb_publishable_NufiS4hAdoV_sYQsuUD6Wg_a07fWjht"></label><label>رمز الأم<input id="cc" dir="ltr" required placeholder="mama-…" autocomplete="off"></label><button class="ok">اربطي</button></form></section>`}};
-const kidLink=()=>conf&&S.kidsCode?location.href.replace(/[#?].*$/,'').replace(/[^/]*$/,'index.html')+'#c='+btoa(JSON.stringify({u:conf.u,k:conf.k,c:S.kidsCode})).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''):'';
-let msgV=null;
-
-function editTask(id){const n=!id,t=n?{id:'t'+uid(),title:'',en:'',time:'16:00',dur:0,kind:'do',icon:'star',days:[0,1,2,3,4,5,6],kids:[],pts:1}:CFG().tasks.find(x=>x.id===id);let ic=t.icon;
-  const d=modal(`<h2>${n?'مهمة جديدة':'تعديل المهمة'}</h2><form class="fm" style="margin-top:10px"><label>الاسم<input id="et" required maxlength="60" value="${esc(t.title)}"></label><label>الاسم بالإنجليزي (للصوت الإنجليزي)<input id="ee" dir="ltr" maxlength="80" value="${esc(t.en)}"></label><div class="g2"><label>الوقت<input id="em" type="time" required value="${esc(t.time)}"></label><label>المدة بالدقائق (0 بلا مؤقت)<input id="ed" type="number" min="0" max="300" value="${t.dur}"></label><label>النقاط<input id="ep" type="number" min="0" max="20" value="${t.pts}"></label><label>النوع<select id="ek">${[['do','عادية'],['study','دراسة'],['read','قراءة'],['draw','رسم'],['phone','جوال'],['tv','تلفاز'],['sleep','نوم']].map(([v,x])=>`<option value="${v}" ${v===t.kind?'selected':''}>${x}</option>`).join('')}</select></label></div>
-  <div><span class="mute">الصورة</span><div class="icp">${Object.keys(ICN).map(i=>`<button type="button" data-ic="${i}" aria-label="${ICN[i]}" aria-pressed="${i===ic}">${ico(i,36)}</button>`).join('')}</div></div><div><span class="mute">الأيام</span><div class="dys">${DAYS.map((x,i)=>`<label><input type="checkbox" name="dy" value="${i}" ${t.days.includes(i)?'checked':''}>${x}</label>`).join('')}</div></div><div><span class="mute">لمن؟</span><div class="dys">${CFG().kids.map(k=>`<label><input type="checkbox" name="kd" value="${esc(k.id)}" ${!t.kids.length||t.kids.includes(k.id)?'checked':''}>${esc(k.name)}</label>`).join('')}</div></div>
-  <div class="row"><button class="ok grow">احفظي</button><button type="button" data-x>إلغاء</button>${n?'':'<button type="button" class="ghost" id="ex">حذف المهمة</button>'}</div></form>`);
-  d.addEventListener('click',e=>{const b=e.target.closest('[data-ic]');if(b){ic=b.dataset.ic;$$('[data-ic]',d).forEach(x=>x.setAttribute('aria-pressed',x===b))}});
-  if(!n)$('#ex',d).onclick=()=>{save({tasks:CFG().tasks.filter(x=>x.id!==id)});d.close();const old=t;toast('حُذفت المهمة','تراجع',()=>{save({tasks:[...CFG().tasks,old]});draw(1)});draw(1)};
-  $('form',d).onsubmit=e=>{e.preventDefault();const dy=$$('[name=dy]:checked',d).map(x=>+x.value),kd=$$('[name=kd]:checked',d).map(x=>x.value);if(!dy.length||!kd.length)return toast('اختاري يومًا وطفلًا على الأقل');const kind=$('#ek',d).value;let dur=+$('#ed',d).value||0;if((kind==='phone'||kind==='tv')&&!dur)dur=60;
-    const x={id:t.id,title:$('#et',d).value.trim(),en:$('#ee',d).value.trim(),time:$('#em',d).value,dur,kind,icon:ic,days:dy,kids:kd.length===CFG().kids.length?[]:kd,pts:+$('#ep',d).value||0};save({tasks:n?[...CFG().tasks,x]:CFG().tasks.map(o=>o.id===t.id?x:o)});d.close();toast('حُفظت');draw(1)}}
-function editGift(id){const r=CFG().rewards.find(x=>x.id===id)||{id:'r'+uid(),title:'',cost:30},d=modal(`<h2>هدية</h2><form class="fm" style="margin-top:10px"><label>الهدية<input id="gt" required maxlength="60" value="${esc(r.title)}"></label><label>كم نقطة؟<input id="gc" type="number" min="1" max="5000" required value="${r.cost}"></label><div class="row"><button class="ok grow">احفظي</button><button type="button" data-x>إلغاء</button>${id?'<button type="button" class="ghost" id="gx">حذف</button>':''}</div></form>`);
-  if(id)$('#gx',d).onclick=()=>{save({rewards:CFG().rewards.filter(x=>x.id!==id)});d.close();draw(1)};$('form',d).onsubmit=e=>{e.preventDefault();const x={id:r.id,title:$('#gt',d).value.trim(),cost:+$('#gc',d).value};save({rewards:id?CFG().rewards.map(o=>o.id===id?x:o):[...CFG().rewards,x]});d.close();draw(1)}}
-const wa=(k,t)=>{const n=((S.get('p:tel')||{})[k]||'').replace(/\D/g,'').replace(/^00/,'').replace(/^05/,'9665');open(`https://wa.me/${n}?text=${encodeURIComponent(t)}`,'_blank','noopener')};
-const upKid=(id,p)=>save({kids:CFG().kids.map(k=>k.id===id?{...k,...p}:k)});
-async function setAdhan(s,file){if(file.size>8e6)return toast('الملف أكبر من 8 ميجا، اختاري نسخة أصغر');
-  const type=/^audio\/[\w.+-]+$/.test(file.type)?file.type:'audio/mpeg',url=URL.createObjectURL(file),dur=await new Promise(r=>{const a=new Audio(url);a.onloadedmetadata=()=>r(a.duration);a.onerror=()=>r(0);setTimeout(()=>r(0),8000)});URL.revokeObjectURL(url);if(!dur)return toast('هذا الملف لا يعمل كصوت، جرّبي ملف MP3');
-  toast('نحفظ الأذان…');const d=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(file)}),old=S.keys(`adhan:${s}:`),id=uid(),C=1200000,n=Math.ceil(d.length/C);
-  for(let i=0;i<n;i++)await S.put(`adhan:${s}:${id}:${i}`,{d:d.slice(i*C,(i+1)*C)});await S.put('adhan:'+s,{name:file.name.slice(0,60),type,n,id});for(const k of old)await S.put(k,null);
-  if(conf)try{await S.flush()}catch{draw(1);return toast('حُفظ على جهازك، ويُرسل عند عودة الإنترنت. أبقي الصفحة مفتوحة')}draw(1);toast('حُفظ الأذان')}
-const A={async azplay(b){if(!await playAdhan(b.v))toast('تعذّر تشغيل الملف')},azstop(){stopAdhan()},azdel(b){stopAdhan();S.put('adhan:'+b.v,null);S.keys(`adhan:${b.v}:`).forEach(k=>S.put(k,null));draw(1);toast('حُذف')},
-tab(b){tab=b.v;draw(1);scrollTo(0,0)},vk(b){vk=b.v;draw(1)},rec(b){const who=vk;record(b.t,b.h,w=>{S.put(`voice:${who}:${b.v}`,{d:w});toast('حُفظ صوتك');draw(1)})},play(b){playData(S.get(b.v)?.d)},delv(b){const o=S.get(b.v);S.put(b.v,null);draw(1);toast('حُذف التسجيل','تراجع',()=>{S.put(b.v,o);draw(1)})},
-edit(b){editTask(b.v)},gift(b){editGift(b.v)},ans(b){const r=S.get('req:'+b.v);S.put('ok:'+b.v,{kid:r.kid,cost:r.cost,yes:!!b.y});S.put('msg:'+Date.now(),{kid:r.kid,day:dkey(),at:Date.now(),text:b.y?`موافقة! استمتع بهديتك: ${r.title}`.replace('استمتع',his(kidOf(r.kid),'استمتع','استمتعي')):`سنؤجل هديتك قليلًا: ${r.title}`});draw(1)},
-untick(b){setLog(b.k,{[b.v]:null,...(b.v.startsWith('p.')&&{'b.five':null})});draw(1)},tick(b){const t=CFG().tasks.find(x=>x.id===b.v);setLog(b.k,{['d.'+t.id]:{t:Date.now(),pts:t.pts,by:'mom'}});draw(1)},rest(b){setLog(b.k,{rest:logOf(b.k).rest?null:1});draw(1)},tomsg(b){vk=b.k;tab='msg';draw(1);scrollTo(0,0)},delpic(b){const o=S.get(b.v);S.put(b.v,null);draw(1);toast('حُذفت الرسمة','تراجع',()=>{S.put(b.v,o);draw(1)})},
-recmsg(){const t=$('#mt').value,k=$('#mk').value,p=$('#mp').value;record('رسالتك الصوتية','تصل بصوتك مباشرة',w=>{msgV=w;vk=k;draw(1);$('#mt').value=t;$('#mp').value=p;toast('تم التسجيل، اضغطي أرسلي')})},wa(b){wa(b.k,$('#mt').value.trim()||`يا ${kn(b.k)}، لا تنسَ مهام اليوم`.replace('تنسَ',his(kidOf(b.k),'تنسَ','تنسي')))},
-async copy(b){try{await navigator.clipboard.writeText(b.v);toast('تم النسخ')}catch{toast('ظلّلي النص وانسخيه يدويًا')}},ntfy(b){const k=kidOf(b.k);upKid(k.id,{ntfy:k.ntfy?'':'njoom-'+[...crypto.getRandomValues(new Uint8Array(9))].map(x=>x.toString(36).padStart(2,'0')).join('')});draw(1)},async test(b){toast(await push(kidOf(b.k),'نجوم بيتنا','تجربة ناجحة، التنبيهات تصل هنا')?'أُرسلت التجربة':'لم تُرسل، تأكدي من الإنترنت')},
-addkid(){const i=CFG().kids.length;save({kids:[...CFG().kids,{id:'k'+uid(),name:'طفل '+(i+1),g:'m',color:COL[i%6]}]});draw(1)},delkid(b){if(CFG().kids.length<2)return toast('يجب أن يبقى طفل واحد على الأقل');const old=CFG().kids;save({kids:old.filter(k=>k.id!==b.k)});draw(1);toast('حُذف','تراجع',()=>{save({kids:old});draw(1)})},unlink(){LS.del('hs_conf_p');location.reload()}};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a]?.(b.dataset)});
-document.addEventListener('change',async e=>{const x=e.target,d=x.dataset;if(d.az){if(x.files[0])setAdhan(d.az,x.files[0])}else if(d.kd){save({keepDraw:x.checked});toast('حُفظ')}else if(d.na){save({noaz:{...CFG().noaz,[d.na]:!x.checked}});toast('حُفظ')}else if(d.kf){const id=x.closest('[data-kid]').dataset.kid,v=x.value.trim();if(d.kf==='photo'){try{S.put('photo:'+id,{d:await shrink(x.files[0],256)})}catch{return toast('لم أستطع فتح الصورة، جرّبي JPG أو PNG')}}else if(d.kf==='tel')S.put('p:tel',{...(S.get('p:tel')||{}),[id]:v});else if(d.kf==='name'&&!v)return toast('الاسم لا يكون فارغًا');else upKid(id,{[d.kf]:v});toast('حُفظ')}
-  else if(d.cf){save({[d.cf]:x.value.trim()||'ماما'});toast('حُفظ')}else if(d.of){save({off:{...CFG().off,[d.of]:+x.value||0}});toast('حُفظ')}else if(d.mu){save({mute:{...CFG().mute,[d.mu]:!x.checked}});toast('حُفظ')}});
-document.addEventListener('submit',async e=>{const f=e.target.dataset.f;if(!f)return;e.preventDefault();
-  if(f==='first'){const ks=$$('[data-nk]').map((r,i)=>({name:$('input',r).value.trim(),g:$('select',r).value,color:COL[i]})).filter(k=>k.name).map((k,i)=>({id:'k'+uid(),...k}));if(!ks.length)return toast('اكتبي اسم طفل واحد على الأقل');S.put('cfg',{me:$('#fm').value.trim()||'ماما',city:$('#fc').value,kids:ks,tasks:seedTasks(),rewards:seedRewards(),rep:2,win:60,lang:'ar',off:{},mute:{}});draw(1)}
-  if(f==='msg'){const t=$('#mt').value.trim(),k=$('#mk').value,p=+$('#mp').value||0;if(!t&&!msgV)return toast('اكتبي رسالة أو سجّلي صوتك');const id=Date.now();S.put('msg:'+id,{kid:k,day:dkey(),at:id,text:t+(p?`${t?'، ':''}ومعها هدية ${p} نقطة`:''),...(msgV&&{d:msgV})});if(p)S.put('gift:'+id,{kid:k,pts:p,t:id});msgV=null;toast('أُرسلت');draw(1)}
-  if(f==='conf'){const c={u:$('#cu').value.trim().replace(/\/(rest\/v1)?\/*$/,''),k:$('#ck').value.trim(),c:$('#cc').value.trim()};if(!/^https:\/\//.test(c.u))return toast('الرابط يبدأ بـ https://');if(c.k.startsWith('sb_secret_')||(()=>{try{return JSON.parse(atob(c.k.split('.')[1])).role==='service_role'}catch{}})())return toast('هذا المفتاح السري، استخدمي anon أو publishable');
-    try{const r=await S.rpc('hs_pull',{since:0},c);if(r.role!=='parent')return toast('هذا رمز الأطفال، أدخلي رمز الأم');if(!r.docs.length)for(const[k,d]of S.docs)if(d.v!=null)await S.rpc('hs_put',{key:k,val:d.v,merge:false},c);LS.set('hs_conf_p',c);location.reload()}catch(x){toast(x.message==='bad code'?'رمز الأم غير صحيح':'لم ينجح الاتصال، راجعي الرابط والمفتاح وملف setup.sql')}}});
-
-function draw(force){const c=CFG();if(!c){$('#tabs').innerHTML='';$('#hd').innerHTML='<h1>أهلًا بكِ في بيت النجوم</h1><p>نبدأ بأسماء أطفالك، والباقي جاهز وتعدّلينه لاحقًا</p>';if(!force&&$('[data-f=first]'))return;
-    if(S.conf&&!S.online){$('#main').innerHTML=`<div class="box bad">تعذّر الاتصال: ${esc(S.err?.message||'')}. تأكدي من الإنترنت ثم أعيدي فتح الصفحة.</div><button data-a="unlink">فصل الربط من هذا الجهاز</button>`;return}
-    $('#main').innerHTML=`<form data-f="first" class="fm" style="max-width:620px">${[1,2,3,4].map(i=>`<div class="g2" data-nk><label>${['الطفل الأول','الطفل الثاني','الطفل الثالث (اختياري)','الطفل الرابع (اختياري)'][i-1]}<input id="f${i}" maxlength="30" ${i===1?'required':''}></label><label>المخاطبة<select id="fg${i}"><option value="m">ولد</option><option value="f">بنت</option></select></label></div>`).join('')}<div class="g2"><label>ينادونك<input id="fm" value="ماما" maxlength="20"></label><label>المدينة (لمواقيت الصلاة)<select id="fc">${Object.keys(CITY).map(x=>`<option>${x}</option>`).join('')}</select></label></div><button class="pri" style="min-height:56px;font-size:20px">جهّزي البيت</button></form>`;return}
-  const T=prayTimes(new Date(),c),nx=PR.find(([p])=>T[p]>nowM());$('#hd').innerHTML=`<h1>أهلًا ${esc(c.me)}</h1><p>${new Date().toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{weekday:'long',day:'numeric',month:'long'})}${nx?`، الأذان القادم ${prayName(nx[0])} ${clock(T[nx[0]])}`:''}</p>`;
-  const n=reqs().length;$('#tabs').innerHTML=TABS.map(([v,t])=>`<button data-a="tab" data-v="${v}" aria-current="${v===tab}">${t}${v==='today'&&n?` (${n})`:''}</button>`).join('');
-  if(!force&&(tab!=='today'&&tab!=='week'))return;const op=$$('details').map(d=>d.open);$('#main').innerHTML=V[tab]();$$('details').forEach((d,i)=>d.open=!!op[i]&&tab==='today')}
-(async()=>{await S.open(conf);draw(1);S.subs.push(()=>draw());S.clean().then(()=>{if(S.noClean&&tab==='set')draw(1)});setInterval(()=>S.clean(),36e5);setInterval(()=>draw(),30000)})();
-}</script></body></html>
+<script>var __defProp = Object.defineProperty;
+var __defProps = Object.defineProperties;
+var __getOwnPropDescs = Object.getOwnPropertyDescriptors;
+var __getOwnPropSymbols = Object.getOwnPropertySymbols;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __propIsEnum = Object.prototype.propertyIsEnumerable;
+var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __spreadValues = (a, b) => {
+  for (var prop in b || (b = {}))
+    if (__hasOwnProp.call(b, prop))
+      __defNormalProp(a, prop, b[prop]);
+  if (__getOwnPropSymbols)
+    for (var prop of __getOwnPropSymbols(b)) {
+      if (__propIsEnum.call(b, prop))
+        __defNormalProp(a, prop, b[prop]);
+    }
+  return a;
+};
+var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
+var __async = (__this, __arguments, generator) => {
+  return new Promise((resolve, reject) => {
+    var fulfilled = (value) => {
+      try {
+        step(generator.next(value));
+      } catch (e) {
+        reject(e);
+      }
+    };
+    var rejected = (value) => {
+      try {
+        step(generator.throw(value));
+      } catch (e) {
+        reject(e);
+      }
+    };
+    var step = (x) => x.done ? resolve(x.value) : Promise.resolve(x.value).then(fulfilled, rejected);
+    step((generator = generator.apply(__this, __arguments)).next());
+  });
+};
+{
+  let record2 = function(title, hint, cb) {
+    const d = modal('<div class="rec"><h2>'.concat(esc(title), '</h2><p class="mute">').concat(esc(hint), '</p><div class="dot" id="rd">').concat(ico("mic", 54), '</div><div id="rb" class="row" style="justify-content:center"><button class="pri" id="r1">ابدئي التسجيل</button><button data-x>إلغاء</button></div></div>'));
+    let mr, st, iv;
+    const stop = () => {
+      clearInterval(iv);
+      if ((mr == null ? void 0 : mr.state) === "recording") mr.stop();
+      st == null ? void 0 : st.getTracks().forEach((t) => t.stop());
+    };
+    d.addEventListener("close", stop);
+    const go = () => __async(null, null, function* () {
+      try {
+        st = yield navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (e) {
+        toast("اسمحي للمتصفح باستخدام الميكروفون ثم أعيدي المحاولة");
+        return;
+      }
+      if (!d.open) {
+        st.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      const ch = [];
+      mr = new MediaRecorder(st);
+      mr.ondataavailable = (e) => ch.push(e.data);
+      let sec = 0;
+      mr.onstop = () => __async(null, null, function* () {
+        if (!d.open) return;
+        $("#rd", d).className = "dot";
+        try {
+          const w = yield toWav(new Blob(ch, { type: mr.mimeType }));
+          $("#rd", d).innerHTML = ico("mic", 54);
+          $("#rb", d).innerHTML = '<button id="r3">اسمعيه</button><button class="ok" id="r4">احفظيه</button><button id="r5">أعيدي التسجيل</button>';
+          $("#r3", d).onclick = () => playData(w);
+          $("#r4", d).onclick = () => {
+            d.close();
+            cb(w);
+          };
+          $("#r5", d).onclick = go;
+        } catch (e) {
+          toast("لم يُسجَّل صوت، حاولي مرة أخرى");
+        }
+      });
+      mr.start();
+      $("#rd", d).className = "dot on";
+      $("#rd", d).textContent = "0";
+      $("#rb", d).innerHTML = '<button class="pri" id="r2">إيقاف</button>';
+      $("#r2", d).onclick = stop;
+      clearInterval(iv);
+      iv = setInterval(() => {
+        $("#rd", d).textContent = ++sec;
+        if (sec >= 20) stop();
+      }, 1e3);
+    });
+    $("#r1", d).onclick = go;
+  }, editTask2 = function(id) {
+    const n = !id, t = n ? { id: "t" + uid(), title: "", en: "", time: "16:00", dur: 0, kind: "do", icon: "star", days: [0, 1, 2, 3, 4, 5, 6], kids: [], pts: 1 } : CFG().tasks.find((x) => x.id === id);
+    let ic = t.icon;
+    const d = modal("<h2>".concat(n ? "مهمة جديدة" : "تعديل المهمة", '</h2><form class="fm" style="margin-top:10px"><label>الاسم<input id="et" required maxlength="60" value="').concat(esc(t.title), '"></label><label>الاسم بالإنجليزي (للصوت الإنجليزي)<input id="ee" dir="ltr" maxlength="80" value="').concat(esc(t.en), '"></label><div class="g2"><label>الوقت<input id="em" type="time" required value="').concat(esc(t.time), '"></label><label>المدة بالدقائق (0 بلا مؤقت)<input id="ed" type="number" min="0" max="300" value="').concat(t.dur, '"></label><label>النقاط<input id="ep" type="number" min="0" max="20" value="').concat(t.pts, '"></label><label>النوع<select id="ek">').concat([["do", "عادية"], ["study", "دراسة"], ["read", "قراءة"], ["draw", "رسم"], ["phone", "جوال"], ["tv", "تلفاز"], ["sleep", "نوم"]].map(([v, x]) => '<option value="'.concat(v, '" ').concat(v === t.kind ? "selected" : "", ">").concat(x, "</option>")).join(""), '</select></label></div>\n  <div><span class="mute">الصورة</span><div class="icp">').concat(Object.keys(ICN).map((i) => '<button type="button" data-ic="'.concat(i, '" aria-label="').concat(ICN[i], '" aria-pressed="').concat(i === ic, '">').concat(ico(i, 36), "</button>")).join(""), '</div></div><div><span class="mute">الأيام</span><div class="dys">').concat(DAYS.map((x, i) => '<label><input type="checkbox" name="dy" value="'.concat(i, '" ').concat(t.days.includes(i) ? "checked" : "", ">").concat(x, "</label>")).join(""), '</div></div><div><span class="mute">لمن؟</span><div class="dys">').concat(CFG().kids.map((k) => '<label><input type="checkbox" name="kd" value="'.concat(esc(k.id), '" ').concat(!t.kids.length || t.kids.includes(k.id) ? "checked" : "", ">").concat(esc(k.name), "</label>")).join(""), '</div></div>\n  <div class="row"><button class="ok grow">احفظي</button><button type="button" data-x>إلغاء</button>').concat(n ? "" : '<button type="button" class="ghost" id="ex">حذف المهمة</button>', "</div></form>"));
+    d.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-ic]");
+      if (b) {
+        ic = b.dataset.ic;
+        $$("[data-ic]", d).forEach((x) => x.setAttribute("aria-pressed", x === b));
+      }
+    });
+    if (!n) $("#ex", d).onclick = () => {
+      save({ tasks: CFG().tasks.filter((x) => x.id !== id) });
+      d.close();
+      const old = t;
+      toast("حُذفت المهمة", "تراجع", () => {
+        save({ tasks: [...CFG().tasks, old] });
+        draw2(1);
+      });
+      draw2(1);
+    };
+    $("form", d).onsubmit = (e) => {
+      e.preventDefault();
+      const dy = $$("[name=dy]:checked", d).map((x2) => +x2.value), kd = $$("[name=kd]:checked", d).map((x2) => x2.value);
+      if (!dy.length || !kd.length) return toast("اختاري يومًا وطفلًا على الأقل");
+      const kind = $("#ek", d).value;
+      let dur = +$("#ed", d).value || 0;
+      if ((kind === "phone" || kind === "tv") && !dur) dur = 60;
+      const x = { id: t.id, title: $("#et", d).value.trim(), en: $("#ee", d).value.trim(), time: $("#em", d).value, dur, kind, icon: ic, days: dy, kids: kd.length === CFG().kids.length ? [] : kd, pts: +$("#ep", d).value || 0 };
+      save({ tasks: n ? [...CFG().tasks, x] : CFG().tasks.map((o) => o.id === t.id ? x : o) });
+      d.close();
+      toast("حُفظت");
+      draw2(1);
+    };
+  }, editGift2 = function(id) {
+    const r = CFG().rewards.find((x) => x.id === id) || { id: "r" + uid(), title: "", cost: 30 }, d = modal('<h2>هدية</h2><form class="fm" style="margin-top:10px"><label>الهدية<input id="gt" required maxlength="60" value="'.concat(esc(r.title), '"></label><label>كم نقطة؟<input id="gc" type="number" min="1" max="5000" required value="').concat(r.cost, '"></label><div class="row"><button class="ok grow">احفظي</button><button type="button" data-x>إلغاء</button>').concat(id ? '<button type="button" class="ghost" id="gx">حذف</button>' : "", "</div></form>"));
+    if (id) $("#gx", d).onclick = () => {
+      save({ rewards: CFG().rewards.filter((x) => x.id !== id) });
+      d.close();
+      draw2(1);
+    };
+    $("form", d).onsubmit = (e) => {
+      e.preventDefault();
+      const x = { id: r.id, title: $("#gt", d).value.trim(), cost: +$("#gc", d).value };
+      save({ rewards: id ? CFG().rewards.map((o) => o.id === id ? x : o) : [...CFG().rewards, x] });
+      d.close();
+      draw2(1);
+    };
+  }, draw2 = function(force) {
+    var _a2;
+    const c = CFG();
+    if (!c) {
+      $("#tabs").innerHTML = "";
+      $("#hd").innerHTML = "<h1>أهلًا بكِ في بيت النجوم</h1><p>نبدأ بأسماء أطفالك، والباقي جاهز وتعدّلينه لاحقًا</p>";
+      if (!force && $("[data-f=first]")) return;
+      if (S.conf && !S.online) {
+        $("#main").innerHTML = '<div class="box bad">تعذّر الاتصال: '.concat(esc(((_a2 = S.err) == null ? void 0 : _a2.message) || ""), '. تأكدي من الإنترنت ثم أعيدي فتح الصفحة.</div><button data-a="unlink">فصل الربط من هذا الجهاز</button>');
+        return;
+      }
+      $("#main").innerHTML = '<form data-f="first" class="fm" style="max-width:620px">'.concat([1, 2, 3, 4].map((i) => '<div class="g2" data-nk><label>'.concat(["الطفل الأول", "الطفل الثاني", "الطفل الثالث (اختياري)", "الطفل الرابع (اختياري)"][i - 1], '<input id="f').concat(i, '" maxlength="30" ').concat(i === 1 ? "required" : "", '></label><label>المخاطبة<select id="fg').concat(i, '"><option value="m">ولد</option><option value="f">بنت</option></select></label></div>')).join(""), '<div class="g2"><label>ينادونك<input id="fm" value="ماما" maxlength="20"></label><label>المدينة (لمواقيت الصلاة)<select id="fc">').concat(Object.keys(CITY).map((x) => "<option>".concat(x, "</option>")).join(""), '</select></label></div><button class="pri" style="min-height:56px;font-size:20px">جهّزي البيت</button></form>');
+      return;
+    }
+    const T = prayTimes(/* @__PURE__ */ new Date(), c), nx = PR.find(([p]) => T[p] > nowM());
+    $("#hd").innerHTML = "<h1>أهلًا ".concat(esc(c.me), "</h1><p>").concat((/* @__PURE__ */ new Date()).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { weekday: "long", day: "numeric", month: "long" })).concat(nx ? "، الأذان القادم ".concat(prayName(nx[0]), " ").concat(clock(T[nx[0]])) : "", "</p>");
+    const n = reqs().length;
+    $("#tabs").innerHTML = TABS.map(([v, t]) => '<button data-a="tab" data-v="'.concat(v, '" aria-current="').concat(v === tab, '">').concat(t).concat(v === "today" && n ? " (".concat(n, ")") : "", "</button>")).join("");
+    if (!force && (tab !== "today" && tab !== "week")) return;
+    const op = $$("details").map((d) => d.open);
+    $("#main").innerHTML = V[tab]();
+    $$("details").forEach((d, i) => d.open = !!op[i] && tab === "today");
+  };
+  var record = record2, editTask = editTask2, editGift = editGift2, draw = draw2;
+  let _a;
+  let tab = "today", vk = "all", conf = LS.get("hs_conf_p", null);
+  const save = (p) => S.put("cfg", __spreadValues(__spreadValues({}, CFG()), p)), kn = (id) => {
+    var _a2;
+    return id === "all" ? "الجميع" : ((_a2 = kidOf(id)) == null ? void 0 : _a2.name) || "";
+  };
+  const TABS = [["today", "اليوم"], ["voice", "صوتي"], ["routine", "الروتين"], ["msg", "رسالة الآن"], ["gifts", "الهدايا"], ["week", "الأسبوع"], ["set", "الإعدادات"]];
+  const his = (k, m, f) => k.g === "f" ? f : m;
+  const reqs = () => S.keys("req:").map((k) => __spreadValues({ id: k.slice(4) }, S.get(k))).filter((r) => !S.get("ok:" + r.id) && kidOf(r.kid));
+  function toWav(blob) {
+    return __async(this, null, function* () {
+      const buf = yield ac().decodeAudioData(yield blob.arrayBuffer()), R = 16e3, dur = Math.min(buf.duration, 20), o = new OfflineAudioContext(1, Math.max(1, Math.ceil(dur * R)), R), s = o.createBufferSource();
+      s.buffer = buf;
+      s.connect(o.destination);
+      s.start();
+      const x = (yield o.startRendering()).getChannelData(0);
+      let pk = 0.01;
+      for (const v of x) pk = Math.max(pk, Math.abs(v));
+      const g = Math.min(6, 0.92 / pk), dv = new DataView(new ArrayBuffer(44 + x.length * 2)), w = (p, t) => [...t].forEach((c, i) => dv.setUint8(p + i, c.charCodeAt(0)));
+      w(0, "RIFF");
+      dv.setUint32(4, 36 + x.length * 2, true);
+      w(8, "WAVEfmt ");
+      dv.setUint32(16, 16, true);
+      dv.setUint16(20, 1, true);
+      dv.setUint16(22, 1, true);
+      dv.setUint32(24, R, true);
+      dv.setUint32(28, R * 2, true);
+      dv.setUint16(32, 2, true);
+      dv.setUint16(34, 16, true);
+      w(36, "data");
+      dv.setUint32(40, x.length * 2, true);
+      for (let i = 0; i < x.length; i++) dv.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x[i] * g)) * 32767, true);
+      return new Promise((r) => {
+        const f = new FileReader();
+        f.onload = () => r(f.result);
+        f.readAsDataURL(new Blob([dv], { type: "audio/wav" }));
+      });
+    });
+  }
+  const shrink = (file, sz) => new Promise((ok, no) => {
+    const i = new Image();
+    i.onload = () => {
+      const c = document.createElement("canvas"), m = Math.min(i.width, i.height);
+      c.width = c.height = sz;
+      c.getContext("2d").drawImage(i, (i.width - m) / 2, (i.height - m) / 2, m, m, 0, 0, sz, sz);
+      URL.revokeObjectURL(i.src);
+      ok(c.toDataURL("image/jpeg", 0.85));
+    };
+    i.onerror = no;
+    i.src = URL.createObjectURL(file);
+  });
+  const V = {
+    today() {
+      const T = prayTimes(/* @__PURE__ */ new Date(), CFG()), m = nowM(), rq = reqs();
+      return "".concat(!conf ? '<div class="box"><b>وضع التجربة على هذا الجهاز.</b> افتحي موقع الأطفال على هذا اللاب نفسه وبالمتصفح نفسه. لربط أجهزة أخرى فعّلي الربط من الإعدادات.</div>' : "", "\n  ").concat(rq.map((r) => '<div class="box row">'.concat(ico("gift", 44), '<div class="grow"><b>').concat(esc(kn(r.kid)), "</b> ").concat(his(kidOf(r.kid), "يطلب", "تطلب"), ": ").concat(esc(r.title), ' <span class="mute">(').concat(+r.cost, " نقطة، ").concat(his(kidOf(r.kid), "رصيده", "رصيدها"), " ").concat(points(r.kid), ')</span></div><button class="ok" data-a="ans" data-v="').concat(esc(r.id), '" data-y="1">موافقة</button><button data-a="ans" data-v="').concat(esc(r.id), '">ليس الآن</button></div>')).join(""), '\n  <div class="kids">').concat(CFG().kids.map((k) => {
+        const l = logOf(k.id), ts = tasksOf(k.id), dn = ts.filter((t) => l["d." + t.id]), hugs = S.keys("hug:").map((x) => S.get(x)).filter((h) => h.kid === k.id && dkey(new Date(h.t)) === dkey()).length, rd = Object.keys(l).filter((x) => x.startsWith("r.")).map((x) => l[x]);
+        return '<article class="kid"><div class="row">'.concat(avatar(k, 64), '<div class="grow"><h2>').concat(esc(k.name), '</h2><span class="mute">').concat(starsOn(k.id), " نجمة اليوم، ورصيد ").concat(points(k.id), " نقطة</span></div>").concat(hugs ? '<span class="row" style="gap:4px">'.concat(ico("heart", 34), "<b>").concat(hugs, "</b></span>") : "", '</div>\n   <div class="sec"><h3>الصلوات</h3><div class="pl" style="margin-top:8px">').concat(PR.map(([p, n]) => {
+          const e = l["p." + p], s = prayState(p, T, e), miss = !e && m >= T[p];
+          return '<div class="'.concat(s ? s.c : miss ? "m" : "", '"><b>').concat(n, '</b>أذان <span style="white-space:nowrap">').concat(clock(T[p]), "</span><br>").concat(e ? 'صلّى <span style="white-space:nowrap">'.concat(tsClock(e.t)).concat(e.self ? "*" : "", "</span>").replace("صلّى", his(k, "صلّى", "صلّت")) : miss ? "لم تُسجَّل" : "لاحقًا", "</div>");
+        }).join(""), "</div>\n   ").concat(PR.filter(([p]) => l["p." + p]).map(([p, n]) => {
+          const s = prayState(p, T, l["p." + p]);
+          return '<p class="mute">'.concat(n, ": ").concat(s.s, "، ").concat(span(s.late)).concat(l["p." + p].self ? " (كتب الوقت بنفسه، وسُجّلت ".concat(tsClock(l["p." + p].at), ")").replace("كتب الوقت بنفسه", his(k, "كتب الوقت بنفسه", "كتبت الوقت بنفسها")) : "", ' <button class="ghost" style="min-height:32px;padding:0 6px;font-size:14px" data-a="untick" data-k="').concat(esc(k.id), '" data-v="p.').concat(p, '">إلغاء</button></p>');
+        }).join(""), '</div>\n   <div class="sec"><h3>الشاشة</h3>').concat(ts.filter((t) => t.kind === "phone" || t.kind === "tv").map((t) => {
+          const g = l["g." + t.id], d9 = l["d." + t.id], u = Math.floor(Math.min(spent(g, (d9 == null ? void 0 : d9.t) || Date.now()), d9 ? 864e5 : t.dur * 6e4) / 6e4);
+          return '<p class="row">'.concat(ico(t.icon, 28), '<span class="grow">').concat(t.kind === "tv" ? "التلفاز" : "الجوال", ": ").concat(u, " من ").concat(t.dur, ' دقيقة</span><span class="mute">').concat(l["d." + t.id] ? "أُغلق " + tsClock(l["d." + t.id].t) : g ? u >= t.dur ? "انتهى الوقت ولم يُؤكَّد الإغلاق" : g.on ? "يعمل الآن" : "متوقف" : "لم يبدأ", "</span></p>");
+        }).join("") || '<p class="mute">لا يوجد اليوم</p>', '</div>\n   <div class="sec"><h3>المهام: ').concat(dn.length, " من ").concat(ts.length, "</h3><details><summary>التفاصيل</summary>").concat(ts.map((t) => {
+          const e = l["d." + t.id];
+          return '<div class="li">'.concat(ico(t.icon, 32), '<span class="grow">').concat(esc(t.title), '<br><span class="mute">').concat(clock(mins(t.time))).concat(e ? "، تم " + tsClock(e.t) : "", "</span></span>").concat(e ? '<button data-a="untick" data-k="'.concat(esc(k.id), '" data-v="d.').concat(esc(t.id), '">إلغاء</button>') : mins(t.time) <= m ? '<button class="ok" data-a="tick" data-k="'.concat(esc(k.id), '" data-v="').concat(esc(t.id), '">تم</button>') : "", "</div>");
+        }).join(""), '</details></div>\n   <div class="sec"><h3>القراءة</h3>').concat(rd.map((r) => "<p>".concat(esc(r.title), ": من صفحة ").concat(+r.from || 0, " إلى ").concat(+r.to || 0).concat(r.fin ? "، وأنهى الكتاب".replace("أنهى", his(k, "أنهى", "أنهت")) : "", "</p>")).join("") || '<p class="mute">لم تُسجَّل قراءة اليوم</p>', '</div>\n   <div class="sec row"><button data-a="tomsg" data-k="').concat(esc(k.id), '">أرسلي رسالة</button><button data-a="rest" data-k="').concat(esc(k.id), '">').concat(l.rest ? "إلغاء يوم الراحة" : "يوم راحة بلا تنبيهات", "</button></div></article>");
+      }).join(""), "</div>\n  ").concat(((d) => d.length ? '<section><h2>رسوماتهم</h2><div class="pics" style="margin-top:10px">'.concat(d.map((x) => {
+        var _a2;
+        const v = S.get(x);
+        return '<figure style="margin:0">'.concat(((_a2 = v.d) == null ? void 0 : _a2.startsWith("data:image/")) ? '<img alt="رسمة '.concat(esc(kn(v.kid)), '" src="').concat(esc(v.d), '">') : "", '<figcaption class="row" style="justify-content:space-between">').concat(esc(kn(v.kid)), " ").concat(new Date(v.t).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "long" }), '<button class="ghost" style="padding:0;min-height:32px;font-size:14px" data-a="delpic" data-v="').concat(esc(x), '">حذف</button></figcaption></figure>');
+      }).join(""), "</div></section>") : "")(S.keys("draw:").sort((a, b) => S.get(b).t - S.get(a).t).slice(0, 12)));
+    },
+    voice() {
+      const w = [["cheer", "كلمة تشجيع بعد كل إنجاز", "star", "مثل: ما شاء الله عليك، ماما فخورة فيك"], ...PR.map(([p, n]) => ["pray." + p, "صلاة " + n, "pray", "مثل: يلا حبيبي، حان وقت صلاة ".concat(n)]), ...[...CFG().tasks].sort((a, b) => mins(a.time) - mins(b.time)).flatMap((t) => [[t.id, t.title, t.icon, "مثل: حان وقت " + t.title], ...t.dur ? [[t.id + ".end", "انتهاء: " + t.title, t.icon, "مثل: خلص الوقت حبيبي، ننتقل للي بعده"]] : []])];
+      return '<h2>سجّلي التنبيهات بصوتك</h2><p class="mute">التسجيل الخاص بطفل يُستخدم له، وإن لم يوجد فتسجيل «الجميع». وما لم تسجّليه ينطقه الجهاز بصوت آلي.</p><div class="row" style="margin:12px 0">'.concat(["all", ...CFG().kids.map((k) => k.id)].map((id) => '<button class="'.concat(vk === id ? "sun" : "", '" data-a="vk" data-v="').concat(esc(id), '">').concat(id === "all" ? "للجميع" : "لـ " + esc(kn(id)), "</button>")).join(""), "</div>\n  ").concat(w.map(([id, t, i, h]) => {
+        const has = S.get("voice:".concat(vk, ":").concat(id));
+        return '<div class="li">'.concat(ico(i, 38), '<div class="grow"><h3>').concat(esc(t), '</h3><span class="mute">').concat(has ? "مسجّل بصوتك" : vk !== "all" && S.get("voice:all:" + id) ? "يستخدم تسجيل الجميع" : "لم يُسجَّل بعد", "</span></div>").concat(has ? '<button data-a="play" data-v="voice:'.concat(esc(vk), ":").concat(esc(id), '">اسمعي</button><button data-a="delv" data-v="voice:').concat(esc(vk), ":").concat(esc(id), '">حذف</button>') : "", '<button class="').concat(has ? "" : "pri", '" data-a="rec" data-v="').concat(esc(id), '" data-t="').concat(esc(t), '" data-h="').concat(esc(h), '">').concat(has ? "إعادة" : "سجّلي", "</button></div>");
+      }).join(""));
+    },
+    routine() {
+      return '<div class="row"><h2 class="grow">الروتين اليومي</h2><button class="pri" data-a="edit" data-v="">مهمة جديدة</button></div><p class="mute">روتين مقترح لعمر المدرسة: نوم 9 ساعات ونصف، وشاشات تنتهي قبل النوم بساعتين، وساعة حركة. عدّليه كما يناسبكم.</p>\n  '.concat([...CFG().tasks].sort((a, b) => mins(a.time) - mins(b.time)).map((t) => '<div class="li">'.concat(ico(t.icon, 42), '<div class="grow"><h3>').concat(esc(t.title), '</h3><span class="mute">').concat(clock(mins(t.time))).concat(t.dur ? "، ".concat(t.dur, " دقيقة") : "", "، ").concat(t.days.length === 7 ? "كل يوم" : t.days.map((d) => DAYS[d]).join(" و")).concat(t.kids.length ? "، " + t.kids.map((x) => esc(kn(x))).join(" و") : "", "، ").concat(t.pts, ' نقطة</span></div><button data-a="edit" data-v="').concat(esc(t.id), '">تعديل</button></div>')).join(""));
+    },
+    msg() {
+      return '<h2>رسالة تظهر الآن</h2><p class="mute">تتكرر على جهاز الطفل حتى يضغط «سمعتك»</p><form data-f="msg" class="fm" style="max-width:620px;margin-top:12px"><label>لمن؟<select id="mk"><option value="all">الجميع</option>'.concat(CFG().kids.map((k) => '<option value="'.concat(esc(k.id), '" ').concat(vk === k.id ? "selected" : "", ">").concat(esc(k.name), "</option>")).join(""), '</select></label><label>الرسالة<textarea id="mt" rows="3" maxlength="300" placeholder="يلا يا حلوين، العشاء جاهز"></textarea></label><div class="g2"><label>هدية نقاط معها (اختياري)<input id="mp" type="number" inputmode="numeric" min="0" max="100" placeholder="0"></label></div><div class="row"><button type="button" data-a="recmsg" id="rm">').concat(ico("mic", 26), " ").concat(msgV ? "تم التسجيل، إعادة؟" : "أضيفي صوتك", '</button><button class="pri grow">أرسلي</button></div></form>\n  <section><h3>واتساب</h3><p class="mute">يفتح المحادثة والرسالة جاهزة، وأنتِ تضغطين إرسال.</p><div class="row" style="margin-top:8px">').concat(CFG().kids.map((k) => {
+        const n = (S.get("p:tel") || {})[k.id];
+        return n ? '<button class="ok" data-a="wa" data-k="'.concat(esc(k.id), '">واتساب ').concat(esc(k.name), "</button>") : "";
+      }).join("") || '<span class="mute">أضيفي أرقامهم من الإعدادات أولًا.</span>', "</div></section>\n  <section><h3>رسائل اليوم</h3>").concat(S.keys("msg:").map((x) => [x, S.get(x)]).filter(([, g]) => g.day === dkey()).sort((a, b) => b[1].at - a[1].at).map(([x, g]) => {
+        const w = (g.kid === "all" ? CFG().kids : [kidOf(g.kid)]).filter(Boolean);
+        return '<div class="li"><span class="grow">'.concat(esc(g.text || "رسالة صوتية"), '<br><span class="mute">').concat(tsClock(g.at), "، ").concat(w.map((k) => esc(k.name) + (S.get("seen:".concat(x.slice(4), ":").concat(k.id)) ? " ✓" : " …")).join("، "), "</span></span></div>");
+      }).join("") || '<p class="mute">لا توجد رسائل بعد.</p>', "</section>");
+    },
+    gifts() {
+      return '<div class="row"><h2 class="grow">الهدايا والنقاط</h2><button class="pri" data-a="gift" data-v="">هدية جديدة</button></div><div class="row" style="margin:14px 0">'.concat(CFG().kids.map((k) => '<div class="box grow" style="margin:0"><span class="big">'.concat(points(k.id), "</span><br>رصيد ").concat(esc(k.name), "</div>")).join(""), "</div>").concat(CFG().rewards.map((r) => '<div class="li">'.concat(ico("gift", 40), '<div class="grow"><h3>').concat(esc(r.title), '</h3><span class="mute">').concat(r.cost, ' نقطة</span></div><button data-a="gift" data-v="').concat(esc(r.id), '">تعديل</button></div>')).join(""));
+    },
+    week() {
+      const ds = [...Array(7)].map((_, i) => {
+        const d = /* @__PURE__ */ new Date();
+        d.setHours(12);
+        d.setDate(d.getDate() - 6 + i);
+        return d;
+      });
+      return "<h2>آخر سبعة أيام</h2>".concat(CFG().kids.map((k) => {
+        const row = (t, f, c) => "<tr><th>".concat(t, "</th>").concat(ds.map((d) => {
+          const v = f(logOf(k.id, dkey(d)), d);
+          return '<td style="'.concat(c(v, d) ? "background:#d3f0dc" : "", '">').concat(v, "</td>");
+        }).join(""), "</tr>");
+        return '<section><div class="row">'.concat(avatar(k, 44), "<h3>").concat(esc(k.name), '</h3></div><div class="wk"><table><tr><th></th>').concat(ds.map((d) => "<th>".concat(DAYS[d.getDay()], "</th>")).join(""), "</tr>\n  ").concat(row("الصلوات من 5", (l) => PR.filter((p) => l["p." + p[0]]).length, (v) => v === 5)).concat(row("في أول الوقت", (l, d) => {
+          const T = prayTimes(d, CFG());
+          return PR.filter(([p]) => {
+            var _a2;
+            return ((_a2 = prayState(p, T, l["p." + p])) == null ? void 0 : _a2.c) === "a";
+          }).length;
+        }, (v) => v >= 4), "\n  ").concat(row("المهام المنجزة", (l) => Object.keys(l).filter((x) => x.startsWith("d.")).length, (v, d) => v >= tasksOf(k.id, d).length * 0.8)).concat(row("دقائق الشاشة", (l) => Math.round(CFG().tasks.filter((t) => t.kind === "phone" || t.kind === "tv").reduce((n, t) => {
+          var _a2, _b;
+          return n + Math.min(spent(l["g." + t.id], ((_a2 = l["d." + t.id]) == null ? void 0 : _a2.t) || (((_b = l["g." + t.id]) == null ? void 0 : _b.on) || 0) + t.dur * 6e4), t.dur * 18e4);
+        }, 0) / 6e4), (v) => v > 0 && v <= 125), "\n  ").concat(row("صفحات القراءة", (l) => Object.keys(l).filter((x) => x.startsWith("r.")).reduce((n, x) => n + Math.max(0, l[x].to - l[x].from), 0), (v) => v > 0), "</table></div></section>");
+      }).join(""));
+    },
+    set() {
+      var _a2, _b;
+      const c = CFG(), tel = S.get("p:tel") || {};
+      return "<h2>الإعدادات</h2><section><h3>الأطفال</h3>".concat(c.kids.map((k) => '<div class="kid fm" style="margin-top:12px" data-kid="'.concat(esc(k.id), '"><div class="row">').concat(avatar(k, 60), '<label class="grow">الاسم<input data-kf="name" id="n-').concat(esc(k.id), '" value="').concat(esc(k.name), '" maxlength="30"></label></div><div class="g2"><label>المخاطبة<select data-kf="g" id="g-').concat(esc(k.id), '"><option value="f" ').concat(k.g === "f" ? "selected" : "", '>بنت</option><option value="m" ').concat(k.g !== "f" ? "selected" : "", '>ولد</option></select></label><label>صورة شخصية (اختياري)<input type="file" accept="image/*" data-kf="photo" id="p-').concat(esc(k.id), '"></label><label>رقم واتساب مع رمز الدولة<input data-kf="tel" id="t-').concat(esc(k.id), '" inputmode="tel" dir="ltr" placeholder="9665XXXXXXXX" value="').concat(esc(tel[k.id] || ""), '"></label></div>\n   <div>').concat(k.ntfy ? "<p>تنبيهات الجوال مفعّلة. ثبّتي تطبيق <b>ntfy</b> على ".concat(his(k, "جواله", "جوالها"), "، واضغطي + ثم أدخلي هذه القناة:</p><p><code>").concat(esc(k.ntfy), '</code></p><div class="row"><button data-a="copy" data-v="').concat(esc(k.ntfy), '">نسخ القناة</button><button data-a="test" data-k="').concat(esc(k.id), '">إرسال تجربة</button><button data-a="ntfy" data-k="').concat(esc(k.id), '">إيقاف</button></div>') : '<button data-a="ntfy" data-k="'.concat(esc(k.id), '">فعّلي تنبيهات ').concat(his(k, "جواله", "جوالها"), "</button>"), ' <button class="ghost" data-a="delkid" data-k="').concat(esc(k.id), '">حذف ').concat(esc(k.name), "</button></div></div>")).join(""), '<button style="margin-top:12px" data-a="addkid">إضافة طفل</button></section>\n  <section><h3>التنبيه والوقت</h3><div class="g2" style="margin-top:8px"><label>ينادونك<input data-cf="me" id="c-me" value="').concat(esc(c.me), '" maxlength="20"></label><label>المدينة<select data-cf="city" id="c-city">').concat(Object.keys(CITY).map((x) => "<option ".concat(x === c.city ? "selected" : "", ">").concat(x, "</option>")).join(""), '</select></label><label>يتكرر التنبيه كل<select data-cf="rep" id="c-rep">').concat([1, 2, 3, 5, 10].map((x) => '<option value="'.concat(x, '" ').concat(+c.rep === x ? "selected" : "", ">").concat(x === 1 ? "دقيقة" : x === 2 ? "دقيقتين" : x + " دقائق", "</option>")).join(""), '</select></label><label>ويستمر حتى ✓ أو مرور<select data-cf="win" id="c-win">').concat([30, 60, 90, 120].map((x) => '<option value="'.concat(x, '" ').concat(+c.win === x ? "selected" : "", ">").concat(x, " دقيقة</option>")).join(""), '</select></label><label>لغة الصوت الآلي<select data-cf="lang" id="c-lang"><option value="ar" ').concat(c.lang === "ar" ? "selected" : "", '>عربي</option><option value="both" ').concat(c.lang === "both" ? "selected" : "", '>عربي ثم إنجليزي</option><option value="en" ').concat(c.lang === "en" ? "selected" : "", '>إنجليزي</option></select></label></div>\n   <h3 style="margin-top:16px">تعديل الأذان بالدقائق</h3><p class="mute">إذا اختلف عن مسجدكم. وأزيلي العلامة لإسكات تنبيه صلاة بعينها.</p><div class="g2" style="margin-top:8px">').concat(PR.map(([p, n]) => {
+        var _a3, _b2;
+        return "<div><label>".concat(n, "، ").concat(clock(prayTimes(/* @__PURE__ */ new Date(), c)[p]), '<input type="number" min="-30" max="30" data-of="').concat(p, '" id="o-').concat(p, '" value="').concat(+((_a3 = c.off) == null ? void 0 : _a3[p]) || 0, '"></label><label class="row" style="gap:6px;margin-top:4px"><input type="checkbox" data-mu="').concat(p, '" id="u-').concat(p, '" ').concat(((_b2 = c.mute) == null ? void 0 : _b2[p]) ? "" : "checked", "> تنبيه</label></div>");
+      }).join(""), '</div></section>\n  <section id="az"><h3>صوت الأذان</h3><p class="mute">يُشغَّل الأذان كاملًا مرة واحدة عند دخول الوقت، وبعده يبدأ تنبيه الأطفال بأسمائهم. ارفعي تسجيل المؤذن الذي تحبونه.</p>\n   ').concat([["day", "أذان الظهر والعصر والمغرب والعشاء"], ["fajr", "أذان الفجر (وفيه: الصلاة خير من النوم)"]].map(([s, n]) => {
+        const i = adhanInfo(s);
+        return '<div class="li" style="flex-wrap:wrap">'.concat(ico(s === "fajr" ? "moon" : "pray", 42), '<div class="grow" style="flex-basis:200px"><h3>').concat(n, '</h3><span class="mute">').concat(i ? esc(i.name) : s === "fajr" && adhanInfo("day") ? "لم يُرفع، وسيُستخدم أذان بقية الصلوات" : "لم يُرفع بعد", "</span></div>").concat(i ? '<button data-a="azplay" data-v="'.concat(s, '">اسمعي</button><button data-a="azstop">إيقاف</button><button data-a="azdel" data-v="').concat(s, '">حذف</button>') : "", '<label class="btn ').concat(i ? "" : "pri", '" style="').concat(i ? "color:var(--ink)" : "color:#fff", ';cursor:pointer;font-size:17px">').concat(i ? "تغيير" : "اختاري الملف", '<input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" data-az="').concat(s, '" id="az-').concat(s, '" style="position:absolute;width:1px;height:1px;min-height:0;padding:0;opacity:0"></label></div>');
+      }).join(""), '\n   <div class="g2" style="margin-top:12px"><label>يُشغَّل على<select data-cf="adev" id="c-adev"><option value="home" ').concat(c.adev !== "every" ? "selected" : "", '>جهاز البيت فقط</option><option value="every" ').concat(c.adev === "every" ? "selected" : "", '>كل أجهزة الأطفال</option></select></label><label>مستوى صوت الأذان<select data-cf="avol" id="c-avol">').concat([100, 75, 50, 25].map((v) => {
+        var _a3;
+        return '<option value="'.concat(v, '" ').concat(+((_a3 = c.avol) != null ? _a3 : 100) === v ? "selected" : "", ">").concat(v, "%</option>");
+      }).join(""), '</select></label></div>\n   <div class="dys" style="margin-top:12px">').concat(PR.map(([p, n]) => {
+        var _a3;
+        return '<label><input type="checkbox" data-na="'.concat(p, '" id="na-').concat(p, '" ').concat(((_a3 = c.noaz) == null ? void 0 : _a3[p]) ? "" : "checked", ">").concat(n, "</label>");
+      }).join(""), '</div></section>\n  <section><h3>حذف السجلات القديمة</h3><p class="mute">يُحذف: علامات المهام والصلوات، ودقائق الشاشة، وسجل القراءة، والرسائل، والأحضان، وطلبات الهدايا. يبقى: الأسماء والروتين وتسجيلات صوتك والأذان ومكتبة الكتب ورصيد النقاط. الحذف نهائي.</p>\n   ').concat(S.noClean ? '<div class="box bad" style="margin-top:10px">لتفعيل الحذف، شغّلي ملف setup.sql الجديد مرة واحدة في Supabase. رموزك وبياناتك لن تتغير.</div>' : "", '<div class="g2" style="margin-top:8px"><label>احذفي ما مضى عليه أكثر من<select data-cf="keep" id="c-keep">').concat([[30, "شهر (30 يومًا)"], [90, "ثلاثة أشهر"], [0, "لا تحذفي شيئًا"]].map(([v, x]) => {
+        var _a3;
+        return '<option value="'.concat(v, '" ').concat(+((_a3 = c.keep) != null ? _a3 : 30) === v ? "selected" : "", ">").concat(x, "</option>");
+      }).join(""), '</select></label></div><label class="row" style="margin-top:10px;color:var(--ink)"><input type="checkbox" id="c-kd" data-kd="1" ').concat(c.keepDraw === false ? "" : "checked", "> احتفظي برسومات الأطفال ولا تحذفيها</label></section>\n  <section><h3>ربط أجهزة الأطفال</h3>").concat(conf ? "<p>".concat(S.online ? "متصل بنجاح." : "غير متصل الآن: " + esc(((_a2 = S.err) == null ? void 0 : _a2.message) === "bad code" ? "رمز الأم غير صحيح" : ((_b = S.err) == null ? void 0 : _b.message) || ""), "</p>").concat(S.kidsCode ? '<p class="mute">افتحي هذا الرابط مرة واحدة على كل جهاز للأطفال. هو مفتاح بيتكم، فلا تنشريه.</p><p><code id="kl">'.concat(esc(kidLink()), "</code></p>") : "", '<div class="row"><button class="pri" data-a="copy" data-v="').concat(esc(kidLink()), '">نسخ رابط الأطفال</button><button data-a="unlink">فصل الربط من هذا الجهاز</button></div>').concat(S.kidsCode ? '<div class="box" style="margin-top:14px"><b>للتلفزيون أو أي جهاز يصعب نسخ الرابط إليه:</b> افتحي موقع الأطفال واكتبي هذا الرمز <code id="kcode" style="font-size:20px">'.concat(esc(S.kidsCode), "</code></div>") : "") : '<p class="mute">رابط مشروعك ومفتاحه جاهزان. شغّلي ملف setup.sql في Supabase، ثم اكتبي هنا رمز الأم الذي يظهر لك.</p>', '\n   <form data-f="conf" class="fm" style="max-width:620px;margin-top:10px;').concat(conf ? "display:none" : "", '"><label>رابط المشروع (Project URL)<input id="cu" dir="ltr" required value="https://ijuizrizdgdyjgspccsj.supabase.co"></label><label>المفتاح العام (anon أو publishable)<input id="ck" dir="ltr" required autocomplete="off" value="sb_publishable_NufiS4hAdoV_sYQsuUD6Wg_a07fWjht"></label><label>رمز الأم<input id="cc" dir="ltr" required placeholder="mama-…" autocomplete="off"></label><button class="ok">اربطي</button></form></section>');
+    }
+  };
+  const kidLink = () => conf && S.kidsCode ? location.href.replace(/[#?].*$/, "").replace(/[^/]*$/, "index.html") + "#c=" + btoa(JSON.stringify({ u: conf.u, k: conf.k, c: S.kidsCode })).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") : "";
+  let msgV = null;
+  const wa = (k, t) => {
+    const n = ((S.get("p:tel") || {})[k] || "").replace(/\D/g, "").replace(/^00/, "").replace(/^05/, "9665");
+    open("https://wa.me/".concat(n, "?text=").concat(encodeURIComponent(t)), "_blank", "noopener");
+  };
+  const upKid = (id, p) => save({ kids: CFG().kids.map((k) => k.id === id ? __spreadValues(__spreadValues({}, k), p) : k) });
+  function setAdhan(s, file) {
+    return __async(this, null, function* () {
+      if (file.size > 8e6) return toast("الملف أكبر من 8 ميجا، اختاري نسخة أصغر");
+      const type = /^audio\/[\w.+-]+$/.test(file.type) ? file.type : "audio/mpeg", url = URL.createObjectURL(file), dur = yield new Promise((r) => {
+        const a = new Audio(url);
+        a.onloadedmetadata = () => r(a.duration);
+        a.onerror = () => r(0);
+        setTimeout(() => r(0), 8e3);
+      });
+      URL.revokeObjectURL(url);
+      if (!dur) return toast("هذا الملف لا يعمل كصوت، جرّبي ملف MP3");
+      toast("نحفظ الأذان…");
+      const d = yield new Promise((r) => {
+        const f = new FileReader();
+        f.onload = () => r(f.result.split(",")[1]);
+        f.readAsDataURL(file);
+      }), old = S.keys("adhan:".concat(s, ":")), id = uid(), C = 12e5, n = Math.ceil(d.length / C);
+      for (let i = 0; i < n; i++) yield S.put("adhan:".concat(s, ":").concat(id, ":").concat(i), { d: d.slice(i * C, (i + 1) * C) });
+      yield S.put("adhan:" + s, { name: file.name.slice(0, 60), type, n, id });
+      for (const k of old) yield S.put(k, null);
+      if (conf) try {
+        yield S.flush();
+      } catch (e) {
+        draw2(1);
+        return toast("حُفظ على جهازك، ويُرسل عند عودة الإنترنت. أبقي الصفحة مفتوحة");
+      }
+      draw2(1);
+      toast("حُفظ الأذان");
+    });
+  }
+  const A = {
+    azplay(b) {
+      return __async(this, null, function* () {
+        if (!(yield playAdhan(b.v))) toast("تعذّر تشغيل الملف");
+      });
+    },
+    azstop() {
+      stopAdhan();
+    },
+    azdel(b) {
+      stopAdhan();
+      S.put("adhan:" + b.v, null);
+      S.keys("adhan:".concat(b.v, ":")).forEach((k) => S.put(k, null));
+      draw2(1);
+      toast("حُذف");
+    },
+    tab(b) {
+      tab = b.v;
+      draw2(1);
+      scrollTo(0, 0);
+    },
+    vk(b) {
+      vk = b.v;
+      draw2(1);
+    },
+    rec(b) {
+      const who = vk;
+      record2(b.t, b.h, (w) => {
+        S.put("voice:".concat(who, ":").concat(b.v), { d: w });
+        toast("حُفظ صوتك");
+        draw2(1);
+      });
+    },
+    play(b) {
+      var _a2;
+      playData((_a2 = S.get(b.v)) == null ? void 0 : _a2.d);
+    },
+    delv(b) {
+      const o = S.get(b.v);
+      S.put(b.v, null);
+      draw2(1);
+      toast("حُذف التسجيل", "تراجع", () => {
+        S.put(b.v, o);
+        draw2(1);
+      });
+    },
+    edit(b) {
+      editTask2(b.v);
+    },
+    gift(b) {
+      editGift2(b.v);
+    },
+    ans(b) {
+      const r = S.get("req:" + b.v);
+      S.put("ok:" + b.v, { kid: r.kid, cost: r.cost, yes: !!b.y });
+      S.put("msg:" + Date.now(), { kid: r.kid, day: dkey(), at: Date.now(), text: b.y ? "موافقة! استمتع بهديتك: ".concat(r.title).replace("استمتع", his(kidOf(r.kid), "استمتع", "استمتعي")) : "سنؤجل هديتك قليلًا: ".concat(r.title) });
+      draw2(1);
+    },
+    untick(b) {
+      setLog(b.k, __spreadValues({ [b.v]: null }, b.v.startsWith("p.") && { "b.five": null }));
+      draw2(1);
+    },
+    tick(b) {
+      const t = CFG().tasks.find((x) => x.id === b.v);
+      setLog(b.k, { ["d." + t.id]: { t: Date.now(), pts: t.pts, by: "mom" } });
+      draw2(1);
+    },
+    rest(b) {
+      setLog(b.k, { rest: logOf(b.k).rest ? null : 1 });
+      draw2(1);
+    },
+    tomsg(b) {
+      vk = b.k;
+      tab = "msg";
+      draw2(1);
+      scrollTo(0, 0);
+    },
+    delpic(b) {
+      const o = S.get(b.v);
+      S.put(b.v, null);
+      draw2(1);
+      toast("حُذفت الرسمة", "تراجع", () => {
+        S.put(b.v, o);
+        draw2(1);
+      });
+    },
+    recmsg() {
+      const t = $("#mt").value, k = $("#mk").value, p = $("#mp").value;
+      record2("رسالتك الصوتية", "تصل بصوتك مباشرة", (w) => {
+        msgV = w;
+        vk = k;
+        draw2(1);
+        $("#mt").value = t;
+        $("#mp").value = p;
+        toast("تم التسجيل، اضغطي أرسلي");
+      });
+    },
+    wa(b) {
+      wa(b.k, $("#mt").value.trim() || "يا ".concat(kn(b.k), "، لا تنسَ مهام اليوم").replace("تنسَ", his(kidOf(b.k), "تنسَ", "تنسي")));
+    },
+    copy(b) {
+      return __async(this, null, function* () {
+        try {
+          yield navigator.clipboard.writeText(b.v);
+          toast("تم النسخ");
+        } catch (e) {
+          toast("ظلّلي النص وانسخيه يدويًا");
+        }
+      });
+    },
+    ntfy(b) {
+      const k = kidOf(b.k);
+      upKid(k.id, { ntfy: k.ntfy ? "" : "njoom-" + [...crypto.getRandomValues(new Uint8Array(9))].map((x) => x.toString(36).padStart(2, "0")).join("") });
+      draw2(1);
+    },
+    test(b) {
+      return __async(this, null, function* () {
+        toast((yield push(kidOf(b.k), "نجوم بيتنا", "تجربة ناجحة، التنبيهات تصل هنا")) ? "أُرسلت التجربة" : "لم تُرسل، تأكدي من الإنترنت");
+      });
+    },
+    addkid() {
+      const i = CFG().kids.length;
+      save({ kids: [...CFG().kids, { id: "k" + uid(), name: "طفل " + (i + 1), g: "m", color: COL[i % 6] }] });
+      draw2(1);
+    },
+    delkid(b) {
+      if (CFG().kids.length < 2) return toast("يجب أن يبقى طفل واحد على الأقل");
+      const old = CFG().kids;
+      save({ kids: old.filter((k) => k.id !== b.k) });
+      draw2(1);
+      toast("حُذف", "تراجع", () => {
+        save({ kids: old });
+        draw2(1);
+      });
+    },
+    unlink() {
+      LS.del("hs_conf_p");
+      location.reload();
+    }
+  };
+  document.addEventListener("click", (e) => {
+    var _a2;
+    const b = e.target.closest("[data-a]");
+    if (b && !b.disabled) (_a2 = A[b.dataset.a]) == null ? void 0 : _a2.call(A, b.dataset);
+  });
+  document.addEventListener("change", (e) => __async(null, null, function* () {
+    const x = e.target, d = x.dataset;
+    if (d.az) {
+      if (x.files[0]) setAdhan(d.az, x.files[0]);
+    } else if (d.kd) {
+      save({ keepDraw: x.checked });
+      toast("حُفظ");
+    } else if (d.na) {
+      save({ noaz: __spreadProps(__spreadValues({}, CFG().noaz), { [d.na]: !x.checked }) });
+      toast("حُفظ");
+    } else if (d.kf) {
+      const id = x.closest("[data-kid]").dataset.kid, v = x.value.trim();
+      if (d.kf === "photo") {
+        try {
+          S.put("photo:" + id, { d: yield shrink(x.files[0], 256) });
+        } catch (e2) {
+          return toast("لم أستطع فتح الصورة، جرّبي JPG أو PNG");
+        }
+      } else if (d.kf === "tel") S.put("p:tel", __spreadProps(__spreadValues({}, S.get("p:tel") || {}), { [id]: v }));
+      else if (d.kf === "name" && !v) return toast("الاسم لا يكون فارغًا");
+      else upKid(id, { [d.kf]: v });
+      toast("حُفظ");
+    } else if (d.cf) {
+      save({ [d.cf]: x.value.trim() || "ماما" });
+      toast("حُفظ");
+    } else if (d.of) {
+      save({ off: __spreadProps(__spreadValues({}, CFG().off), { [d.of]: +x.value || 0 }) });
+      toast("حُفظ");
+    } else if (d.mu) {
+      save({ mute: __spreadProps(__spreadValues({}, CFG().mute), { [d.mu]: !x.checked }) });
+      toast("حُفظ");
+    }
+  }));
+  document.addEventListener("submit", (e) => __async(null, null, function* () {
+    const f = e.target.dataset.f;
+    if (!f) return;
+    e.preventDefault();
+    if (f === "first") {
+      const ks = $$("[data-nk]").map((r, i) => ({ name: $("input", r).value.trim(), g: $("select", r).value, color: COL[i] })).filter((k) => k.name).map((k, i) => __spreadValues({ id: "k" + uid() }, k));
+      if (!ks.length) return toast("اكتبي اسم طفل واحد على الأقل");
+      S.put("cfg", { me: $("#fm").value.trim() || "ماما", city: $("#fc").value, kids: ks, tasks: seedTasks(), rewards: seedRewards(), rep: 2, win: 60, lang: "ar", off: {}, mute: {} });
+      draw2(1);
+    }
+    if (f === "msg") {
+      const t = $("#mt").value.trim(), k = $("#mk").value, p = +$("#mp").value || 0;
+      if (!t && !msgV) return toast("اكتبي رسالة أو سجّلي صوتك");
+      const id = Date.now();
+      S.put("msg:" + id, __spreadValues({ kid: k, day: dkey(), at: id, text: t + (p ? "".concat(t ? "، " : "", "ومعها هدية ").concat(p, " نقطة") : "") }, msgV && { d: msgV }));
+      if (p) S.put("gift:" + id, { kid: k, pts: p, t: id });
+      msgV = null;
+      toast("أُرسلت");
+      draw2(1);
+    }
+    if (f === "conf") {
+      const c = { u: $("#cu").value.trim().replace(/\/(rest\/v1)?\/*$/, ""), k: $("#ck").value.trim(), c: $("#cc").value.trim() };
+      if (!/^https:\/\//.test(c.u)) return toast("الرابط يبدأ بـ https://");
+      if (c.k.startsWith("sb_secret_") || (() => {
+        try {
+          return JSON.parse(atob(c.k.split(".")[1])).role === "service_role";
+        } catch (e2) {
+        }
+      })()) return toast("هذا المفتاح السري، استخدمي anon أو publishable");
+      try {
+        const r = yield S.rpc("hs_pull", { since: 0 }, c);
+        if (r.role !== "parent") return toast("هذا رمز الأطفال، أدخلي رمز الأم");
+        if (!r.docs.length) {
+          for (const [k, d] of S.docs) if (d.v != null) yield S.rpc("hs_put", { key: k, val: d.v, merge: false }, c);
+        }
+        LS.set("hs_conf_p", c);
+        location.reload();
+      } catch (x) {
+        toast(x.message === "bad code" ? "رمز الأم غير صحيح" : "لم ينجح الاتصال، راجعي الرابط والمفتاح وملف setup.sql");
+      }
+    }
+  }));
+  (() => __async(null, null, function* () {
+    yield S.open(conf);
+    draw2(1);
+    S.subs.push(() => draw2());
+    S.clean().then(() => {
+      if (S.noClean && tab === "set") draw2(1);
+    });
+    setInterval(() => S.clean(), 36e5);
+    setInterval(() => draw2(), 3e4);
+  }))();
+}
+</script></body></html>
